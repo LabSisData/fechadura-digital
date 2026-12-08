@@ -202,3 +202,10 @@ input, select { width: 100%; min-width: 0; min-height: 44px; color: #edf2f7; bac
 .history-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; color: var(--muted); font-size: .85rem; }
 @media (max-width: 1100px) { .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .history-filters { grid-template-columns: 1fr; } }
+
+/* Read-only diagnostics */
+.diagnostics-card { grid-column: 1 / -1; }
+.diagnostics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .75rem; margin: 1rem 0; }
+.diagnostics-grid > div { border: 1px solid var(--border); border-radius: 10px; background: var(--field); padding: .85rem; min-width: 0; }
+.diagnostics-grid dt { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.diagnostics-grid dd { margin: .6rem 0 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

@@ -183,6 +183,10 @@ A análise continua utilizando YuNet e SFace em quadros de 320×240, sem reduzir
 
 Essas mudanças reduzem trabalho redundante; o ganho efetivo de CPU, FPS e latência depende da câmera e deve ser medido na placa. O modo de simulação permanece o padrão. A ausência de vivacidade e de segundo fator continua impedindo a homologação para uma porta real.
 
+## Diagnósticos do sistema
+
+O painel administrativo apresenta CPU e memória do sistema, temperatura de sensores identificados como CPU/SoC, tempo de serviço, FPS de análise, tempo médio de processamento por quadro e estado da captura. O endpoint de diagnóstico exige sessão administrativa e não retorna nomes, vetores ou imagens. A interface consulta as métricas a cada cinco segundos enquanto a página está visível. A CPU utiliza a diferença entre duas leituras de /proc/stat; a primeira leitura pode ficar indisponível. Métricas ausentes, incluindo sensores térmicos não identificados pelo kernel, aparecem como —. O tempo por quadro não inclui espera da câmera ou codificação JPEG e não mede a latência total de autorização. Nenhuma dependência adicional é necessária.
+
 ## Histórico de eventos
 
 No painel administrativo, a seção Histórico de eventos permite filtrar pelo tipo de registro e pelo período (24 horas, 3 dias ou 7 dias). A paginação mostra até 20 registros por página. O histórico não apresenta nomes, identificadores pessoais ou vetores faciais. A data é exibida no fuso horário do navegador. Liberações simuladas e comandos de liberação física são diferenciados; nenhum deles confirma a abertura da porta. Rostos não reconhecidos não geram registros individuais nesta etapa.

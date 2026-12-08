@@ -12,6 +12,8 @@ import numpy as np
 
 from lockapp.core import Relay, Store, Vision, check_password, normalized, password_hash
 from lockapp.server import create_app
+from lockapp.diagnostics import FrameMetrics, SystemMetrics
+from pathlib import Path
 
 
 def vector(index=0):
@@ -184,6 +186,7 @@ class GpioContractTests(unittest.TestCase):
 
 class DummyVision:
     def __init__(self):
+        self.metrics = FrameMetrics()
         self.stop = threading.Event()
         self.restart = threading.Event()
         self.relay = Relay("mock")
@@ -301,6 +304,23 @@ class WebTests(unittest.TestCase):
         self.assertIn('href="#historico"', page)
         self.assertEqual(self.client.get("/settings?event=invalid&hours=-1&audit_page=bad").status_code, 200)
 
+    def test_diagnostics_admin_only_and_no_public_metrics(self):
+        self.assertEqual(self.client.get("/api/diagnostics").status_code, 302)
+        self.assertNotIn("cpu_percent", self.client.get("/api/status").get_json())
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={
+            "password": "Senha Segura 12345", "_csrf": token})
+        response = self.client.get("/api/diagnostics")
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["camera_state"], "initializing")
+        self.assertIsNone(data["analysis_fps"])
+        self.assertIn("uptime_seconds", data)
+        self.assertNotIn("status", data)
+        self.assertIn(b'id="diagnosticos"', self.client.get("/settings").data)
+
     def test_camera_status_is_inside_video_frame(self):
         page = self.client.get("/").data.decode("utf-8")
         self.assertRegex(
@@ -313,6 +333,39 @@ class WebTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Procurando rostos", response.data)
         self.assertIn("frame-ancestors", response.headers["Content-Security-Policy"])
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_frame_metrics_and_stale_capture(self):
+        metrics = FrameMetrics()
+        metrics.record(10.0, 20)
+        metrics.record(10.5, 40)
+        sample = metrics.snapshot(10.5)
+        self.assertEqual(sample["analysis_fps"], 2.0)
+        self.assertEqual(sample["analysis_ms"], 30.0)
+        self.assertEqual(metrics.snapshot(14)["camera_state"], "stalled")
+        self.assertIsNone(metrics.snapshot(14)["analysis_fps"])
+        metrics.reset("reconnecting")
+        self.assertEqual(metrics.snapshot(15)["camera_state"], "reconnecting")
+
+    def test_system_metrics_from_fake_linux_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            metrics = SystemMetrics(root, root)
+            self.assertIsNone(metrics.memory())
+            self.assertIsNone(metrics.temperature())
+            (root / "meminfo").write_text("MemTotal: 1000 kB\nMemAvailable: 400 kB\n")
+            self.assertEqual(metrics.memory(), 60.0)
+            zone = root / "thermal_zone0"
+            zone.mkdir()
+            (zone / "type").write_text("cpu-thermal")
+            (zone / "temp").write_text("45500")
+            self.assertEqual(metrics.temperature(), 45.5)
+            (root / "stat").write_text("cpu 10 0 10 80 0 0 0 0\n")
+            self.assertIsNone(metrics.cpu())
+            metrics.last_cpu_at = None
+            (root / "stat").write_text("cpu 30 0 30 140 0 0 0 0\n")
+            self.assertEqual(metrics.cpu(), 40.0)
 
 
 if __name__ == "__main__":

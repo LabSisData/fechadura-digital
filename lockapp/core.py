@@ -17,6 +17,8 @@ import cv2
 import numpy as np
 from cryptography.fernet import Fernet
 
+from .diagnostics import FrameMetrics
+
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
     "camera": {"device": 0, "width": 640, "height": 480, "fps": 12, "flip": False},
@@ -309,6 +311,7 @@ class Vision:
         self.status = "Inicializando câmera"
         self.jpeg = None
         self._next_preview_at = 0.0
+        self.metrics = FrameMetrics()
         self.enroll = None
         self.enroll_result = ""
         self.restart = threading.Event()
@@ -387,6 +390,7 @@ class Vision:
                 cc = settings["camera"]
                 if self.restart.is_set():
                     self.restart.clear()
+                    self.metrics.reset("reconnecting")
                     if cap:
                         cap.release()
                         cap = None
@@ -400,6 +404,7 @@ class Vision:
                     last_open_attempt = time.monotonic()
                     cap = cv2.VideoCapture(cc["device"], cv2.CAP_V4L2)
                     if not cap.isOpened():
+                        self.metrics.reset("unavailable")
                         cap.release()
                         cap = None
                         with self.mu:
@@ -410,12 +415,14 @@ class Vision:
                     cap.set(cv2.CAP_PROP_FPS, cc["fps"])
                 ok, frame = cap.read()
                 if not ok:
+                    self.metrics.reset("reconnecting")
                     cap.release()
                     cap = None
                     self.relay.off()
                     with self.mu:
                         self.status = "Falha de captura: reconectando câmera"
                     continue
+                analysis_started = time.monotonic()
                 if cc["flip"]:
                     frame = cv2.flip(frame, 1)
                 view = frame if frame.shape[:2] == (240, 320) else cv2.resize(frame, (320, 240))
@@ -456,13 +463,18 @@ class Vision:
                             self._do_enroll(vector, now, settings["access"]["min_score"])
                         else:
                             self._recognize(vector, now, settings["access"])
-                self._publish_preview(frame, time.monotonic())
+                analysis_finished = time.monotonic()
+                self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000)
+                self._publish_preview(frame, analysis_finished)
                 self.stop.wait(max(0.015, 1 / cc["fps"]))
         except Exception:
+            self.metrics.reset("error")
             LOG.exception("Falha no processador facial; saída deve permanecer fechada")
             with self.mu:
                 self.status = "Falha interna: acesso bloqueado"
         finally:
+            if self.stop.is_set():
+                self.metrics.reset("stopped")
             if cap:
                 cap.release()
             self.relay.close()

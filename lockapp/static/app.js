@@ -29,3 +29,58 @@ if (statusEl || enrollEl) {
   refreshStatus();
   window.setInterval(refreshStatus, 750);
 }
+
+const diagnosticsPanel = document.getElementById("diagnosticos");
+if (diagnosticsPanel) {
+  const fields = diagnosticsPanel.querySelectorAll("[data-diagnostic]");
+  const message = document.getElementById("diagnostics-status");
+  const cameraStates = {
+    initializing: "Inicializando", active: "Captura ativa",
+    reconnecting: "Reconectando", unavailable: "Indisponível",
+    stalled: "Sem quadros recentes", error: "Falha interna", stopped: "Parada"
+  };
+  let busy = false;
+  let timer;
+  function displayValue(key, value) {
+    if (key === "camera_state") return cameraStates[value] || "—";
+    if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+    if (key === "uptime_seconds") {
+      const hours = Math.floor(value / 3600);
+      const minutes = Math.floor(value % 3600 / 60);
+      return hours + "h " + minutes + "min";
+    }
+    const units = {cpu_percent: "%", memory_percent: "%", temperature_c: "°C", analysis_fps: "FPS", analysis_ms: "ms"};
+    return value.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " " + units[key];
+  }
+  async function refreshDiagnostics() {
+    if (busy || document.hidden) return;
+    busy = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch(diagnosticsPanel.dataset.diagnosticsUrl, {
+        cache: "no-store", signal: controller.signal
+      });
+      if (response.redirected || response.status === 401 || response.status === 403) {
+        window.clearInterval(timer);
+        fields.forEach(el => { el.textContent = "—"; });
+        message.textContent = "Sessão encerrada. Entre novamente nas configurações.";
+        return;
+      }
+      if (!response.ok) throw new Error("diagnostics");
+      const state = await response.json();
+      fields.forEach(el => {
+        el.textContent = displayValue(el.dataset.diagnostic, state[el.dataset.diagnostic]);
+      });
+      if (message.textContent !== "Leituras atualizadas.") message.textContent = "Leituras atualizadas.";
+    } catch (error) {
+      fields.forEach(el => { el.textContent = "—"; });
+      message.textContent = "Não foi possível consultar os diagnósticos.";
+    } finally {
+      window.clearTimeout(timeout);
+      busy = false;
+    }
+  }
+  timer = window.setInterval(refreshDiagnostics, 5000);
+  refreshDiagnostics();
+}

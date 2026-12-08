@@ -8,6 +8,8 @@ from functools import wraps
 from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
+from .diagnostics import SystemMetrics
+
 ATTEMPTS = deque()
 
 AUDIT_LABELS = {
@@ -26,6 +28,7 @@ AUDIT_LABELS = {
 
 def create_app(store, vision):
     app = Flask(__name__)
+    system_metrics = SystemMetrics()
     app.secret_key = store.session_key
     app.config.update(
         MAX_CONTENT_LENGTH=8192, SESSION_COOKIE_HTTPONLY=True,
@@ -134,6 +137,11 @@ def create_app(store, vision):
                                history=history, audit_labels=AUDIT_LABELS,
                                audit_event=event, audit_hours=hours,
                                snapshot=vision.snapshot())
+
+    @app.get("/api/diagnostics")
+    @admin_only
+    def diagnostics():
+        return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot()})
 
     @app.post("/change-password")
     @admin_only

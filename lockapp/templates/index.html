@@ -56,6 +56,7 @@
         <a href="#seguranca">Segurança</a>
         <a href="#funcionamento">Funcionamento</a>
         <a href="#historico">Histórico de eventos</a>
+        <a href="#diagnosticos">Diagnósticos</a>
       </nav>
       <div class="sidebar-footer">
         <span class="muted small">Administração local</span>
@@ -193,6 +194,21 @@
         <h2>Funcionamento</h2>
         <p>Relé: <strong>{{ "Simulação (sem acionamento)" if snapshot.relay_mode == "mock" else "GPIO real" }}</strong></p>
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
+      </section>
+      <section class="card diagnostics-card" id="diagnosticos" data-diagnostics-url="{{ url_for('diagnostics') }}">
+        <h2>Diagnósticos do sistema</h2>
+        <p class="muted">Métricas locais, atualizadas a cada cinco segundos. Dados indisponíveis aparecem como —.</p>
+        <dl class="diagnostics-grid">
+          {% for key, label in [
+            ('cpu_percent', 'CPU do sistema'), ('memory_percent', 'RAM do sistema'),
+            ('temperature_c', 'Temperatura CPU/SoC'), ('analysis_fps', 'FPS de análise'),
+            ('analysis_ms', 'Tempo médio de análise por quadro'), ('camera_state', 'Estado da captura'),
+            ('uptime_seconds', 'Tempo do serviço')] %}
+          <div><dt>{{ label }}</dt><dd data-diagnostic="{{ key }}">—</dd></div>
+          {% endfor %}
+        </dl>
+        <p class="muted small" id="diagnostics-status" role="status">Aguardando primeira leitura.</p>
+        <p class="muted small">O tempo por quadro inclui detecção e reconhecimento quando aplicável; não representa latência de abertura da porta.</p>
       </section>
       <section class="card history-card" id="historico">
         <h2>Histórico de eventos</h2>
