@@ -14,17 +14,26 @@ if (statusEl || enrollEl) {
   async function refreshStatus() {
     if (busy || document.hidden) return;
     busy = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 4000);
     try {
-      const response = await fetch("/api/status", {cache: "no-store"});
+      const response = await fetch("/api/status", {cache: "no-store", signal: controller.signal});
       if (!response.ok) throw new Error("Falha de status");
       const state = await response.json();
-      if (statusEl) statusEl.textContent = state.status;
-      if (enrollEl) enrollEl.textContent = state.enrollment !== null
-        ? "Cadastrando: " + state.enrollment + "/5 amostras"
-        : state.enrollment_result;
+      if (statusEl && statusEl.textContent !== state.status) statusEl.textContent = state.status;
+      if (enrollEl) {
+        const text = state.enrollment !== null
+          ? "Cadastrando: " + state.enrollment + "/5 amostras"
+          : state.enrollment_result;
+        if (enrollEl.textContent !== text) enrollEl.textContent = text;
+      }
     } catch (error) {
       if (statusEl) statusEl.textContent = "Sem comunicação com o sistema";
-    } finally { busy = false; }
+      if (enrollEl) enrollEl.textContent = "Não foi possível consultar o cadastro.";
+    } finally {
+      window.clearTimeout(timeout);
+      busy = false;
+    }
   }
   refreshStatus();
   window.setInterval(refreshStatus, 750);

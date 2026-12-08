@@ -1,6 +1,6 @@
 # Fechadura Digital — Orange Pi 3 LTS
 
-Projeto de reconhecimento facial local em Python para **Orange Pi 3 LTS ARM64**, webcam USB e relé. A interface principal mostra somente a câmera, o status do reconhecimento e um botão Configurações. As configurações exigem uma senha administrativa única, definida pelo operador (sem senha padrão).
+Projeto de reconhecimento facial local em Python para **Orange Pi 3 LTS ARM64**, webcam USB e relé. A interface principal apresenta a câmera, o status do reconhecimento, a identidade visual do LabSisData e acesso às configurações. As configurações exigem uma senha administrativa única, definida pelo operador (sem senha padrão).
 
 > **Estado: protótipo integrado, ainda não homologado para produção física.** Por padrão o relé é SIMULADO: nenhum pino é acionado. Câmeras comuns não impedem ataques com foto/vídeo. Não use reconhecimento facial como único fator de segurança em porta real; veja a seção Segurança e produção.
 
@@ -15,7 +15,10 @@ Projeto de reconhecimento facial local em Python para **Orange Pi 3 LTS ARM64**,
 - Senha protegida com scrypt, sessão de 15 minutos, limite de tentativas e CSRF.
 - Vetores faciais criptografados com Fernet em banco SQLite local. Não armazena fotos.
 - Saída de relé desenergizada fora de pulso de 1,5 segundo, com validação do pino GPIO.
+- Painel administrativo com navegação, indicadores, histórico de eventos e diagnósticos.
 - Serviço systemd, testes automáticos e interface local restrita a 127.0.0.1.
+
+Consulte também o [roteiro de validação do protótipo](docs/VALIDACAO.md) e os [resultados da integração contínua](https://github.com/LabSisData/fechadura-digital/actions).
 
 ## 1. Preparar o Orange Pi
 
@@ -36,15 +39,14 @@ A arquitetura deve ser aarch64. Evite alterar o Python padrão do sistema.
 ~~~bash
 git clone https://github.com/LabSisData/fechadura-digital.git
 cd fechadura-digital
-# Antes do merge do PR, ative a branch deste projeto:
-git switch feat/orangepi-face-lock
+git switch main
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install --only-binary=:all: -r requirements.txt
 ~~~
 
-O argumento --only-binary=:all: evita compilar OpenCV na placa; se não houver wheel para a arquitetura, ocorrerá falha explícita. Para clonar o repositório privado, autentique-se no GitHub.
+O argumento --only-binary=:all: evita compilar OpenCV na placa; se não houver wheel para a arquitetura, ocorrerá falha explícita.
 
 ## 3. Conferir a câmera
 
@@ -76,7 +78,7 @@ Abra no próprio Orange Pi, em um navegador:
 
 **http://127.0.0.1:8765**
 
-A tela principal é a câmera com o status abaixo dela. Clique em Configurações, insira a senha, ajuste os controles da câmera e clique em Salvar câmera ou Reiniciar câmera. Para cadastrar, escreva o nome e clique em Iniciar cadastro, com somente um rosto bem visível e iluminado diante da câmera por alguns segundos. O programa captura cinco amostras e registra um vetor facial criptografado. Após concluir, a identificação fica disponível imediatamente. Pessoas autorizadas podem ser bloqueadas, reautorizadas e excluídas. O painel também permite ajustar os parâmetros de confirmação, similaridade mínima, duração do pulso e intervalo entre liberações, além de trocar a senha exigindo a senha anterior.
+A tela principal exibe a câmera com o status sobreposto na parte inferior. Clique em Configurações, insira a senha, ajuste os controles da câmera e clique em Salvar câmera ou Reiniciar câmera. Para cadastrar, escreva o nome e clique em Iniciar cadastro, com somente um rosto bem visível e iluminado diante da câmera por alguns segundos. O programa captura cinco amostras e registra um vetor facial criptografado. Após concluir, a identificação fica disponível imediatamente. Pessoas autorizadas podem ser bloqueadas, reautorizadas e excluídas. O painel também permite ajustar os parâmetros de confirmação, similaridade mínima, duração do pulso e intervalo entre liberações, além de trocar a senha exigindo a senha anterior.
 
 O reconhecimento é executado localmente em imagem de 320×240 para reduzir custo de CPU. O vídeo mostrado mantém a resolução de captura configurada. FPS e precisão dependem da câmera, luz e desempenho real do Orange Pi.
 
@@ -177,6 +179,21 @@ ssh -L 8765:127.0.0.1:8765 usuario@IP_DO_ORANGE_PI
 
 Depois abra http://127.0.0.1:8765 no computador de manutenção.
 
+## Atualização de uma instalação existente (somente protótipo em simulação)
+
+Confira primeiro se o diretório de trabalho está limpo com `git status --short`. Preserve os dados locais e não execute novamente o comando setup apenas para atualizar o código.
+
+~~~bash
+git switch main
+git pull --ff-only origin main
+source .venv/bin/activate
+python -m pip install --only-binary=:all: -r requirements.txt
+python -m compileall -q lockapp scripts tests
+python -m unittest discover -s tests -v
+~~~
+
+Se algum comando falhar, interrompa a atualização e investigue. Para uma instalação manual, encerre o processo de demonstração e execute novamente `python -m lockapp run`, mantendo o modo mock. A validação do serviço e do hardware deve ser feita em ambiente supervisionado, sem uma porta real conectada.
+
 ## Otimização do processamento
 
 A análise continua utilizando YuNet e SFace em quadros de 320×240, sem reduzir o número de confirmações nem alterar os limiares. Quando a captura já tem essa resolução, não é necessário redimensionar. A codificação JPEG da prévia ocorre no máximo uma vez a cada 130 ms (aproximadamente 7,7 FPS), independentemente da análise facial. A comparação de vetores seleciona apenas as duas melhores pontuações, preservando a verificação de ambiguidade.
@@ -201,7 +218,7 @@ python -m compileall -q lockapp scripts tests
 python -m unittest discover -s tests -v
 ~~~
 
-Os testes não dependem de câmera nem GPIO. Validam senha, CSRF, vetores criptografados, revogação e política de confirmação. Não medem falsos positivos em ambiente real, vivacidade, desempenho do H6, GPIO, ruídos elétricos ou parada de emergência.
+Os testes não dependem de câmera nem GPIO. Validam senha, CSRF, vetores criptografados, revogação, política de confirmação, renderização do painel, filtros do histórico e diagnósticos. Não medem falsos positivos em ambiente real, vivacidade, desempenho do H6, GPIO, ruídos elétricos ou parada de emergência.
 
 ## Segurança e implantação real
 

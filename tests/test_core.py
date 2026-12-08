@@ -321,6 +321,32 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("status", data)
         self.assertIn(b'id="diagnosticos"', self.client.get("/settings").data)
 
+    def test_logout_revokes_access_to_private_panels(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={
+            "password": "Senha Segura 12345", "_csrf": token})
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.assertEqual(self.client.get("/api/diagnostics").status_code, 200)
+        self.assertEqual(self.client.post("/logout", data={"_csrf": token}).status_code, 302)
+        self.assertEqual(self.client.get("/settings?event=admin_login").status_code, 302)
+        self.assertEqual(self.client.get("/api/diagnostics").status_code, 302)
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_private_responses_are_not_cached(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={
+            "password": "Senha Segura 12345", "_csrf": token})
+        for path in ("/settings", "/api/diagnostics"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+
     def test_camera_status_is_inside_video_frame(self):
         page = self.client.get("/").data.decode("utf-8")
         self.assertRegex(
