@@ -177,6 +177,10 @@ ssh -L 8765:127.0.0.1:8765 usuario@IP_DO_ORANGE_PI
 
 Depois abra http://127.0.0.1:8765 no computador de manutenção.
 
+## Histórico de eventos
+
+No painel administrativo, a seção Histórico de eventos permite filtrar pelo tipo de registro e pelo período (24 horas, 3 dias ou 7 dias). A paginação mostra até 20 registros por página. O histórico não apresenta nomes, identificadores pessoais ou vetores faciais. A data é exibida no fuso horário do navegador. Liberações simuladas e comandos de liberação física são diferenciados; nenhum deles confirma a abertura da porta. Rostos não reconhecidos não geram registros individuais nesta etapa.
+
 ## Dados, permissões e testes
 
 Os dados ficam por padrão em ~/.local/share/fechadura-digital: banco SQLite, chave biométrica e chave de sessão. A pasta tem modo 0700 e arquivos de chave 0600; dados biométricos são criptografados. **Proteja cópias de backup, acesso ao cartão e senha do sistema operacional.** Sem biometric.key, vetores faciais já cadastrados não podem ser recuperados. Eventos antigos são removidos ao iniciar o aplicativo se tiverem mais de sete dias. A exclusão no painel não remove backups externos.

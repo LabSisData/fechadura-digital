@@ -204,6 +204,31 @@ class Store:
             return [dict(row) for row in self.db.execute(
                 "SELECT at,event,person_id FROM audit ORDER BY id DESC LIMIT 30")]
 
+    def audit_page(self, event=None, hours=168, page=1):
+        """Paginate recent audit events without disclosing biometric or person data."""
+        if hours not in (24, 72, 168):
+            raise ValueError("Período inválido")
+        page = max(1, page)
+        size = 20
+        where = "at >= ?"
+        params = [int(time.time()) - hours * 3600]
+        if event:
+            where += " AND event = ?"
+            params.append(event)
+        with self.lock:
+            total = self.db.execute(
+                "SELECT COUNT(*) FROM audit WHERE " + where, params
+            ).fetchone()[0]
+            pages = max(1, (total + size - 1) // size)
+            page = min(page, pages)
+            rows = self.db.execute(
+                "SELECT at,event FROM audit WHERE " + where
+                + " ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",
+                [*params, size, (page - 1) * size],
+            ).fetchall()
+        return {"rows": [dict(row) for row in rows], "total": total,
+                "page": page, "pages": pages}
+
 
 class Relay:
     """Nunca energiza no início. GPIO real somente por opção explícita no ambiente."""

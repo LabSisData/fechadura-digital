@@ -244,6 +244,37 @@ class WebTests(unittest.TestCase):
         self.assertIn('data-metric="blocked">1</strong>', page)
         self.assertIn("Sem acionamento físico", page)
 
+    def test_audit_history_filters_and_pagination(self):
+        now = int(time.time())
+        for _ in range(25):
+            self.store.audit("access_simulated")
+        self.store.audit("camera_changed")
+        with self.store.lock, self.store.db:
+            self.store.db.execute(
+                "INSERT INTO audit(at,event) VALUES(?,?)",
+                (now - 8 * 86400, "access_simulated"))
+        first = self.store.audit_page("access_simulated", 168, 1)
+        self.assertEqual(first["total"], 25)
+        self.assertEqual(len(first["rows"]), 20)
+        self.assertEqual(first["pages"], 2)
+        second = self.store.audit_page("access_simulated", 168, 999)
+        self.assertEqual(second["page"], 2)
+        self.assertEqual(len(second["rows"]), 5)
+        self.assertNotIn("person_id", first["rows"][0])
+        self.assertEqual(self.client.get("/settings?event=access_simulated").status_code, 302)
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={
+            "password": "Senha Segura 12345", "_csrf": token})
+        response = self.client.get("/settings?event=access_simulated&hours=24&audit_page=2")
+        self.assertEqual(response.status_code, 200)
+        page = response.data.decode("utf-8")
+        self.assertIn("Página 2 de 2", page)
+        self.assertIn("25 evento(s) encontrado(s)", page)
+        self.assertIn('href="#historico"', page)
+        self.assertEqual(self.client.get("/settings?event=invalid&hours=-1&audit_page=bad").status_code, 200)
+
     def test_camera_status_is_inside_video_frame(self):
         page = self.client.get("/").data.decode("utf-8")
         self.assertRegex(

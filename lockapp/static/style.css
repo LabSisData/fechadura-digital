@@ -189,3 +189,16 @@ input, select { width: 100%; min-width: 0; min-height: 44px; color: #edf2f7; bac
   .sidebar-footer { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 }
 @media (max-width: 350px) { .overview { grid-template-columns: 1fr; } }
+
+/* Audit history */
+.history-card { grid-column: 1 / -1; }
+.history-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto; gap: .75rem; align-items: end; }
+.history-filters label { margin: 0; }
+.history-table-wrap { overflow-x: auto; }
+.history-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem; }
+.history-table th, .history-table td { padding: .8rem .6rem; border-bottom: 1px solid var(--border); }
+.history-table th { color: var(--muted); font-weight: 600; }
+.history-table time { font-variant-numeric: tabular-nums; }
+.history-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; color: var(--muted); font-size: .85rem; }
+@media (max-width: 1100px) { .history-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .history-filters { grid-template-columns: 1fr; } }

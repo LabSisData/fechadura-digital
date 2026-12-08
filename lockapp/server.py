@@ -10,6 +10,19 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
 
 ATTEMPTS = deque()
 
+AUDIT_LABELS = {
+    "access_granted": "Comando de liberação registrado",
+    "access_simulated": "Liberação simulada",
+    "admin_login": "Login administrativo",
+    "login_failed": "Falha no login administrativo",
+    "password_changed": "Senha administrativa alterada",
+    "camera_changed": "Configuração da câmera alterada",
+    "access_settings_changed": "Configuração de acesso alterada",
+    "enrolled": "Pessoa cadastrada",
+    "permission_changed": "Permissão alterada",
+    "deleted": "Cadastro excluído",
+}
+
 
 def create_app(store, vision):
     app = Flask(__name__)
@@ -107,10 +120,19 @@ def create_app(store, vision):
     @app.get("/settings")
     @admin_only
     def settings():
+        event = request.args.get("event", "")
+        if event not in AUDIT_LABELS:
+            event = ""
+        hours = request.args.get("hours", 168, type=int)
+        if hours not in (24, 72, 168):
+            hours = 168
+        page = request.args.get("audit_page", 1, type=int)
+        history = store.audit_page(event or None, hours, page)
         return render_template("index.html", page="settings",
                                config=store.settings(),
                                people=store.list_people(),
-                               events=store.recent_audit(),
+                               history=history, audit_labels=AUDIT_LABELS,
+                               audit_event=event, audit_hours=hours,
                                snapshot=vision.snapshot())
 
     @app.post("/change-password")

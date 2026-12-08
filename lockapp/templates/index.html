@@ -55,6 +55,7 @@
         <a href="#acesso">Controle de acesso</a>
         <a href="#seguranca">Segurança</a>
         <a href="#funcionamento">Funcionamento</a>
+        <a href="#historico">Histórico de eventos</a>
       </nav>
       <div class="sidebar-footer">
         <span class="muted small">Administração local</span>
@@ -192,14 +193,51 @@
         <h2>Funcionamento</h2>
         <p>Relé: <strong>{{ "Simulação (sem acionamento)" if snapshot.relay_mode == "mock" else "GPIO real" }}</strong></p>
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
-        <h3>Eventos recentes (7 dias)</h3>
-        {% if events %}
-          <ul class="events">
-          {% for event in events %}
-            <li><time data-timestamp="{{ event.at }}">{{ event.at }}</time> — {{ event.event }}</li>
-          {% endfor %}
-          </ul>
-        {% else %}<p class="empty-state">Nenhum evento registrado.</p>{% endif %}
+      </section>
+      <section class="card history-card" id="historico">
+        <h2>Histórico de eventos</h2>
+        <p class="muted">Registros dos últimos sete dias, sem nomes ou dados biométricos. Uma liberação registrada não comprova que a porta foi aberta.</p>
+        <form class="history-filters" method="get" action="{{ url_for('settings', _anchor='historico') }}">
+          <label for="audit-event">Tipo de evento
+            <select id="audit-event" name="event">
+              <option value="">Todos os eventos</option>
+              {% for key, label in audit_labels.items() %}
+                <option value="{{ key }}" {% if audit_event == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label for="audit-hours">Período
+            <select id="audit-hours" name="hours">
+              {% for hours, label in [(24, 'Últimas 24 horas'), (72, 'Últimos 3 dias'), (168, 'Últimos 7 dias')] %}
+                <option value="{{ hours }}" {% if audit_hours == hours %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit">Filtrar</button>
+          <a class="secondary-button" href="{{ url_for('settings', _anchor='historico') }}">Limpar</a>
+        </form>
+        <p class="muted small">{{ history.total }} evento(s) encontrado(s)</p>
+        {% if history.rows %}
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead><tr><th scope="col">Data e hora</th><th scope="col">Evento</th></tr></thead>
+              <tbody>
+              {% for entry in history.rows %}
+                <tr><td><time data-timestamp="{{ entry.at }}">{{ entry.at }}</time></td><td>{{ audit_labels.get(entry.event, 'Outro evento') }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <nav class="history-pagination" aria-label="Paginação do histórico">
+            {% if history.page > 1 %}
+              <a class="secondary-button" href="{{ url_for('settings', event=audit_event, hours=audit_hours, audit_page=history.page-1, _anchor='historico') }}">Anterior</a>
+            {% endif %}
+            <span>Página {{ history.page }} de {{ history.pages }}</span>
+            {% if history.page < history.pages %}
+              <a class="secondary-button" href="{{ url_for('settings', event=audit_event, hours=audit_hours, audit_page=history.page+1, _anchor='historico') }}">Próxima</a>
+            {% endif %}
+          </nav>
+        {% else %}<p class="empty-state">Nenhum evento encontrado para os filtros selecionados.</p>{% endif %}
       </section>
     </div>
     </main>
