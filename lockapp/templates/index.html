@@ -43,11 +43,28 @@
     <a href="{{ url_for('home') }}">Voltar para câmera</a>
   </main>
 {% else %}
-  <main class="dashboard">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="brand sidebar-brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData</span></div></div>
+      <nav class="admin-nav" aria-label="Navegação administrativa">
+        <p class="nav-label">Painel</p>
+        <a href="#visao-geral">Visão geral</a>
+        <a href="#pessoas">Pessoas cadastradas</a>
+        <a href="#cadastro">Novo cadastro</a>
+        <a href="#camera">Câmera</a>
+        <a href="#acesso">Controle de acesso</a>
+        <a href="#seguranca">Segurança</a>
+        <a href="#funcionamento">Funcionamento</a>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="muted small">Administração local</span>
+        <a class="secondary-button" href="{{ url_for('home') }}">Voltar à câmera</a>
+      </div>
+    </aside>
+    <main class="dashboard" id="visao-geral">
     <header class="topbar">
-      <div><p class="eyebrow">LabSisData / Administração</p><h1>Configurações</h1><p class="muted">Gerencie a câmera, os cadastros e o funcionamento do sistema.</p></div>
+      <div><p class="eyebrow">LabSisData / Administração</p><h1>Painel administrativo</h1><p class="muted">Gerencie a câmera, os cadastros e o funcionamento do sistema.</p></div>
       <div class="top-actions">
-        <a class="secondary-button" href="{{ url_for('home') }}">Voltar</a>
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <button type="submit" class="secondary-button">Sair</button>
@@ -57,8 +74,49 @@
     {% with messages = get_flashed_messages() %}
       {% for message in messages %}<p class="message" role="status">{{ message }}</p>{% endfor %}
     {% endwith %}
-    <div class="settings-grid">
-      <section class="card camera-card">
+    {% set active_count = people | selectattr('enabled') | list | length %}
+    <section class="overview" aria-label="Resumo do sistema">
+      <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong><small>Total de cadastros</small></div>
+      <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong><small>Com permissão ativa</small></div>
+      <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong><small>Sem permissão ativa</small></div>
+      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ "Simulação" if snapshot.relay_mode == "mock" else "GPIO" }}</strong><small>{{ "Sem acionamento físico" if snapshot.relay_mode == "mock" else "Modo físico configurado" }}</small></div>
+    </section>
+    <div class="admin-notice"><strong>Ambiente local</strong><span>O reconhecimento facial isolado não substitui autenticação adicional nem validação física de segurança.</span></div>
+    <div class="settings-grid admin-grid">
+      <section class="card people-card" id="pessoas">
+        <h2>Pessoas autorizadas</h2>
+        {% if people %}
+          <div class="people">
+          {% for person in people %}
+            <div class="person">
+              <div><strong>{{ person.name }}</strong><span class="person-status {{ 'enabled' if person.enabled else 'blocked' }}">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div>
+              <form method="post" action="{{ url_for('permission', person_id=person.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="enabled" value="{{ '0' if person.enabled else '1' }}">
+                <button type="submit" class="secondary-button">{{ "Bloquear" if person.enabled else "Autorizar" }}</button>
+              </form>
+              <form method="post" action="{{ url_for('delete', person_id=person.id) }}" data-confirm="Excluir cadastro e biometria desta pessoa?">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <button type="submit" class="danger-button">Excluir</button>
+              </form>
+            </div>
+          {% endfor %}
+          </div>
+        {% else %}<p class="empty-state">Nenhuma pessoa cadastrada.</p>{% endif %}
+      </section>
+      <section class="card enroll-card" id="cadastro">
+        <h2>Cadastrar pessoa</h2>
+        <p class="muted">Uma pessoa por vez, olhando para a câmera. Cinco amostras são capturadas automaticamente, sem armazenar fotografias.</p>
+        <form method="post" action="{{ url_for('enroll') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <label for="name">Nome completo ou identificador</label>
+          <input id="name" name="name" minlength="2" maxlength="70" autocomplete="off" required>
+          <button type="submit">Iniciar cadastro</button>
+        </form>
+        <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result }}</p>
+        <p class="muted small">Obtenha consentimento e informe a finalidade antes de coletar dados biométricos.</p>
+      </section>
+      <section class="card camera-card" id="camera">
         <h2>Câmera</h2>
         <div class="preview"><img src="{{ url_for('video') }}" alt="Prévia da câmera"></div>
         <p id="live-status" class="muted" aria-live="polite">{{ snapshot.status }}</p>
@@ -92,40 +150,7 @@
           <button type="submit" class="secondary-button">Reiniciar câmera</button>
         </form>
       </section>
-      <section class="card">
-        <h2>Cadastrar pessoa</h2>
-        <p class="muted">Uma pessoa por vez, olhando para a câmera. Cinco amostras são capturadas automaticamente, sem armazenar fotografias.</p>
-        <form method="post" action="{{ url_for('enroll') }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <label for="name">Nome completo ou identificador</label>
-          <input id="name" name="name" minlength="2" maxlength="70" autocomplete="off" required>
-          <button type="submit">Iniciar cadastro</button>
-        </form>
-        <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result }}</p>
-        <p class="muted small">Obtenha consentimento e informe a finalidade antes de coletar dados biométricos.</p>
-      </section>
-      <section class="card people-card">
-        <h2>Pessoas autorizadas</h2>
-        {% if people %}
-          <div class="people">
-          {% for person in people %}
-            <div class="person">
-              <div><strong>{{ person.name }}</strong><span class="person-status {{ 'enabled' if person.enabled else 'blocked' }}">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div>
-              <form method="post" action="{{ url_for('permission', person_id=person.id) }}">
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                <input type="hidden" name="enabled" value="{{ '0' if person.enabled else '1' }}">
-                <button type="submit" class="secondary-button">{{ "Bloquear" if person.enabled else "Autorizar" }}</button>
-              </form>
-              <form method="post" action="{{ url_for('delete', person_id=person.id) }}" data-confirm="Excluir cadastro e biometria desta pessoa?">
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                <button type="submit" class="danger-button">Excluir</button>
-              </form>
-            </div>
-          {% endfor %}
-          </div>
-        {% else %}<p class="empty-state">Nenhuma pessoa cadastrada.</p>{% endif %}
-      </section>
-      <section class="card">
+      <section class="card access-card" id="acesso">
         <h2>Controle de acesso</h2>
         <p class="muted">Valores conservadores. Ajuste somente após testar a câmera e avaliar erros de reconhecimento.</p>
         <form method="post" action="{{ url_for('access') }}" class="form-grid">
@@ -146,7 +171,7 @@
         </form>
         <p class="muted small">Estes parâmetros não substituem prova de vivacidade nem autenticação adicional.</p>
       </section>
-      <section class="card">
+      <section class="card security-card" id="seguranca">
         <h2>Senha administrativa</h2>
         <p class="muted">Para alterar a senha, informe a atual e defina outra com pelo menos 12 caracteres.</p>
         <form method="post" action="{{ url_for('change_password') }}">
@@ -163,7 +188,7 @@
           <button type="submit">Alterar senha</button>
         </form>
       </section>
-      <section class="card">
+      <section class="card system-card" id="funcionamento">
         <h2>Funcionamento</h2>
         <p>Relé: <strong>{{ "Simulação (sem acionamento)" if snapshot.relay_mode == "mock" else "GPIO real" }}</strong></p>
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
@@ -177,7 +202,8 @@
         {% else %}<p class="empty-state">Nenhum evento registrado.</p>{% endif %}
       </section>
     </div>
-  </main>
+    </main>
+  </div>
 {% endif %}
 </body>
 </html>

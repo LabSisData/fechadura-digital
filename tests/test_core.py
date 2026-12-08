@@ -221,6 +221,29 @@ class WebTests(unittest.TestCase):
         self.assertTrue(self.store.verify_password("Outra Senha Forte 1"))
         self.assertEqual(self.client.get("/settings").status_code, 302)
 
+    def test_admin_dashboard_navigation_and_counts(self):
+        self.store.add_person("Pessoa ativa", vector())
+        blocked = self.store.add_person("Pessoa bloqueada", vector(1))
+        self.store.set_enabled(blocked, False)
+        self.assertNotIn(b'data-metric="total"', self.client.get("/").data)
+        self.assertEqual(self.client.get("/settings").status_code, 302)
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={
+            "password": "Senha Segura 12345", "_csrf": token})
+        response = self.client.get("/settings")
+        self.assertEqual(response.status_code, 200)
+        page = response.data.decode("utf-8")
+        for section in ("visao-geral", "pessoas", "cadastro", "camera",
+                        "acesso", "seguranca", "funcionamento"):
+            self.assertIn(f'href="#{section}"', page)
+            self.assertIn(f'id="{section}"', page)
+        self.assertIn('data-metric="total">2</strong>', page)
+        self.assertIn('data-metric="authorized">1</strong>', page)
+        self.assertIn('data-metric="blocked">1</strong>', page)
+        self.assertIn("Sem acionamento físico", page)
+
     def test_camera_status_is_inside_video_frame(self):
         page = self.client.get("/").data.decode("utf-8")
         self.assertRegex(
