@@ -99,6 +99,32 @@ class VisionTests(unittest.TestCase):
         self.vision._recognize(vector(), 40, cfg)
         self.assertEqual(self.vision._last_unlock, previous)
 
+    def test_preview_encoding_is_rate_limited(self):
+        frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        encoded = np.array([1, 2, 3], dtype=np.uint8)
+        with patch("lockapp.core.cv2.imencode", return_value=(True, encoded)) as encode:
+            self.vision._publish_preview(frame, 10.0)
+            self.vision._publish_preview(frame, 10.05)
+            self.vision._publish_preview(frame, 10.10)
+            self.assertEqual(encode.call_count, 1)
+            self.assertEqual(self.vision.frame(), encoded.tobytes())
+            self.vision._publish_preview(frame, 10.20)
+            self.assertEqual(encode.call_count, 2)
+
+    def test_preview_failed_encoding_preserves_previous_frame(self):
+        frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        with patch("lockapp.core.cv2.imencode", return_value=(False, None)):
+            self.vision._publish_preview(frame, 10.0)
+        self.assertIsNone(self.vision.frame())
+
+    def test_reject_ambiguous_top_two_scores(self):
+        for index in range(3):
+            self.store.add_person("Pessoa " + str(index), vector(0 if index < 2 else 1))
+        self.vision.refresh()
+        self.vision._recognize(vector(), 10, self.store.settings()["access"])
+        self.assertEqual(self.vision.snapshot()["status"], "Rosto não autorizado")
+        self.assertEqual(self.relay.until, 0)
+
     def test_reject_unknown_person(self):
         self.store.add_person("Ana", vector(0))
         self.vision.refresh()

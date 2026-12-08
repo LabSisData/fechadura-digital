@@ -1,6 +1,7 @@
 """Núcleo local: dados biométricos, controle físico e captura de câmera."""
 import base64
 import hashlib
+import heapq
 import hmac
 import json
 import logging
@@ -23,6 +24,8 @@ DEFAULTS = {
                "cooldown_seconds": 15},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
+# Match the web stream polling interval without encoding unused intermediate frames.
+PREVIEW_INTERVAL = 0.13
 
 
 def normalized(values):
@@ -305,6 +308,7 @@ class Vision:
         self.mu = threading.RLock()
         self.status = "Inicializando câmera"
         self.jpeg = None
+        self._next_preview_at = 0.0
         self.enroll = None
         self.enroll_result = ""
         self.restart = threading.Event()
@@ -359,6 +363,16 @@ class Vision:
         with self.mu:
             return self.jpeg
 
+    def _publish_preview(self, frame, now):
+        """Encode at the display cadence, independently of facial analysis."""
+        if now < self._next_preview_at:
+            return
+        self._next_preview_at = now + PREVIEW_INTERVAL
+        ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        if ok:
+            with self.mu:
+                self.jpeg = jpg.tobytes()
+
     def _run(self):
         cap = None
         last_open_attempt = 0
@@ -376,6 +390,7 @@ class Vision:
                     if cap:
                         cap.release()
                         cap = None
+                    self._next_preview_at = 0.0
                     with self.mu:
                         self._subject, self._count, self._latched = None, 0, False
                 if cap is None:
@@ -403,7 +418,7 @@ class Vision:
                     continue
                 if cc["flip"]:
                     frame = cv2.flip(frame, 1)
-                view = cv2.resize(frame, (320, 240))
+                view = frame if frame.shape[:2] == (240, 320) else cv2.resize(frame, (320, 240))
                 _, faces = detector.detect(view)
                 faces = [] if faces is None else faces
                 now = time.monotonic()
@@ -441,10 +456,7 @@ class Vision:
                             self._do_enroll(vector, now, settings["access"]["min_score"])
                         else:
                             self._recognize(vector, now, settings["access"])
-                ok_jpg, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
-                if ok_jpg:
-                    with self.mu:
-                        self.jpeg = jpg.tobytes()
+                self._publish_preview(frame, time.monotonic())
                 self.stop.wait(max(0.015, 1 / cc["fps"]))
         except Exception:
             LOG.exception("Falha no processador facial; saída deve permanecer fechada")
@@ -489,9 +501,10 @@ class Vision:
 
     def _recognize(self, vector, now, access):
         with self.mu:
-            scored = sorted(
-                ((float(np.dot(vector, v)), ident, name)
-                 for ident, name, v in self.templates), reverse=True)
+            # Only the best two scores are needed for the existing ambiguity check.
+            scored = heapq.nlargest(
+                2, ((float(np.dot(vector, v)), ident, name)
+                    for ident, name, v in self.templates))
             if not scored or scored[0][0] < access["min_score"] or (
                 len(scored) > 1 and scored[0][0] - scored[1][0] < 0.06
             ):

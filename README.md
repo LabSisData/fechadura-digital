@@ -177,6 +177,12 @@ ssh -L 8765:127.0.0.1:8765 usuario@IP_DO_ORANGE_PI
 
 Depois abra http://127.0.0.1:8765 no computador de manutenção.
 
+## Otimização do processamento
+
+A análise continua utilizando YuNet e SFace em quadros de 320×240, sem reduzir o número de confirmações nem alterar os limiares. Quando a captura já tem essa resolução, não é necessário redimensionar. A codificação JPEG da prévia ocorre no máximo uma vez a cada 130 ms (aproximadamente 7,7 FPS), independentemente da análise facial. A comparação de vetores seleciona apenas as duas melhores pontuações, preservando a verificação de ambiguidade.
+
+Essas mudanças reduzem trabalho redundante; o ganho efetivo de CPU, FPS e latência depende da câmera e deve ser medido na placa. O modo de simulação permanece o padrão. A ausência de vivacidade e de segundo fator continua impedindo a homologação para uma porta real.
+
 ## Histórico de eventos
 
 No painel administrativo, a seção Histórico de eventos permite filtrar pelo tipo de registro e pelo período (24 horas, 3 dias ou 7 dias). A paginação mostra até 20 registros por página. O histórico não apresenta nomes, identificadores pessoais ou vetores faciais. A data é exibida no fuso horário do navegador. Liberações simuladas e comandos de liberação física são diferenciados; nenhum deles confirma a abertura da porta. Rostos não reconhecidos não geram registros individuais nesta etapa.
