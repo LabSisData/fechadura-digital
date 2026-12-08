@@ -11,16 +11,24 @@
 <body data-page="{{ page }}">
 {% if page == "home" %}
   <main class="kiosk">
-    <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações">Configurações</a>
-    <div class="live-camera">
+    <header class="kiosk-header">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData · Controle de acesso</span></div></div>
+      <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg>Configurações</a>
+    </header>
+    <div class="camera-shell">
+      <div class="camera-heading"><span class="camera-indicator" aria-hidden="true"></span><span>Câmera de identificação</span></div>
+      <div class="live-camera">
       <img src="{{ url_for('video') }}" alt="Imagem ao vivo da câmera" draggable="false">
       <div class="camera-status-overlay">
         <p id="live-status" class="recognition" role="status" aria-live="polite">Procurando rostos</p>
       </div>
+      </div>
+      <div class="camera-footer">Posicione-se de frente para a câmera, uma pessoa por vez.</div>
     </div>
   </main>
 {% elif page == "login" %}
   <main class="card auth">
+    <div class="brand auth-brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData</span></div></div>
     <h1>Configurações</h1>
     <p class="muted">Acesso administrativo local</p>
     {% with messages = get_flashed_messages() %}
@@ -37,7 +45,7 @@
 {% else %}
   <main class="dashboard">
     <header class="topbar">
-      <div><h1>Configurações</h1><p class="muted">Administração da fechadura digital</p></div>
+      <div><p class="eyebrow">LabSisData / Administração</p><h1>Configurações</h1><p class="muted">Gerencie a câmera, os cadastros e o funcionamento do sistema.</p></div>
       <div class="top-actions">
         <a class="secondary-button" href="{{ url_for('home') }}">Voltar</a>
         <form method="post" action="{{ url_for('logout') }}">
@@ -50,7 +58,7 @@
       {% for message in messages %}<p class="message" role="status">{{ message }}</p>{% endfor %}
     {% endwith %}
     <div class="settings-grid">
-      <section class="card">
+      <section class="card camera-card">
         <h2>Câmera</h2>
         <div class="preview"><img src="{{ url_for('video') }}" alt="Prévia da câmera"></div>
         <p id="live-status" class="muted" aria-live="polite">{{ snapshot.status }}</p>
@@ -96,13 +104,13 @@
         <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result }}</p>
         <p class="muted small">Obtenha consentimento e informe a finalidade antes de coletar dados biométricos.</p>
       </section>
-      <section class="card">
+      <section class="card people-card">
         <h2>Pessoas autorizadas</h2>
         {% if people %}
           <div class="people">
           {% for person in people %}
             <div class="person">
-              <div><strong>{{ person.name }}</strong><span class="muted small">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div>
+              <div><strong>{{ person.name }}</strong><span class="person-status {{ 'enabled' if person.enabled else 'blocked' }}">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div>
               <form method="post" action="{{ url_for('permission', person_id=person.id) }}">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="enabled" value="{{ '0' if person.enabled else '1' }}">
@@ -115,7 +123,7 @@
             </div>
           {% endfor %}
           </div>
-        {% else %}<p class="muted">Nenhuma pessoa cadastrada.</p>{% endif %}
+        {% else %}<p class="empty-state">Nenhuma pessoa cadastrada.</p>{% endif %}
       </section>
       <section class="card">
         <h2>Controle de acesso</h2>
@@ -166,7 +174,7 @@
             <li><time data-timestamp="{{ event.at }}">{{ event.at }}</time> — {{ event.event }}</li>
           {% endfor %}
           </ul>
-        {% else %}<p class="muted">Nenhum evento registrado.</p>{% endif %}
+        {% else %}<p class="empty-state">Nenhum evento registrado.</p>{% endif %}
       </section>
     </div>
   </main>
