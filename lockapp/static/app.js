@@ -93,3 +93,22 @@ if (diagnosticsPanel) {
   timer = window.setInterval(refreshDiagnostics, 5000);
   refreshDiagnostics();
 }
+
+
+// O atalho existe somente na página administrativa que contém o formulário.
+const cameraRestartForm = document.querySelector('#camera form[action="/restart-camera"]');
+if (cameraRestartForm) {
+  const restartButton = cameraRestartForm.querySelector('button[type="submit"]');
+  if (restartButton) {
+    restartButton.textContent += " (F8)";
+    restartButton.setAttribute("aria-keyshortcuts", "F8");
+    document.addEventListener("keydown", function(event) {
+      if (event.key !== "F8" || event.defaultPrevented || event.repeat ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      if (window.confirm("Reiniciar a câmera agora?")) {
+        cameraRestartForm.requestSubmit(restartButton);
+      }
+    });
+  }
+}
