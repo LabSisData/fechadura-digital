@@ -16,6 +16,8 @@ ATTEMPTS = deque()
 AUDIT_LABELS = {
     "access_granted": "Comando de liberação registrado",
     "access_simulated": "Liberação simulada",
+    "face_bench_ok": "Demonstração facial de bancada confirmada pelo Arduino",
+    "face_bench_failed": "Falha na demonstração facial de bancada",
     "admin_login": "Login administrativo",
     "login_failed": "Falha no login administrativo",
     "password_changed": "Senha administrativa alterada",
@@ -118,6 +120,7 @@ def create_app(store, vision):
     @app.post("/logout")
     @admin_only
     def logout():
+        vision.cancel_face_bench()
         session.clear()
         return redirect(url_for("home"))
 
@@ -168,6 +171,25 @@ def create_app(store, vision):
             flash(message)
         return redirect(url_for("settings"))
 
+    @app.post("/diagnostics/face-bench")
+    @admin_only
+    def face_bench():
+        if request.form.get("isolated") != "1":
+            flash("Confirme a bancada isolada e supervisionada.")
+        else:
+            try:
+                vision.arm_face_bench()
+                flash("Demonstração autorizada por 60 segundos, para um único reconhecimento.")
+            except ValueError as exc:
+                flash(str(exc))
+        return redirect(url_for("settings", _anchor="funcionamento"))
+
+    @app.post("/diagnostics/face-bench/cancel")
+    @admin_only
+    def cancel_face_bench():
+        vision.cancel_face_bench()
+        return redirect(url_for("settings", _anchor="funcionamento"))
+
     @app.post("/change-password")
     @admin_only
     def change_password():
@@ -181,6 +203,7 @@ def create_app(store, vision):
         else:
             try:
                 store.set_password(new)
+                vision.cancel_face_bench()
                 session.clear()
                 flash("Senha alterada. Faça login novamente.")
                 return redirect(url_for("login"))
@@ -225,6 +248,7 @@ def create_app(store, vision):
     @app.post("/restart-camera")
     @admin_only
     def restart_camera():
+        vision.cancel_face_bench()
         vision.restart.set()
         flash("Reinício de câmera solicitado.")
         return redirect(url_for("settings"))

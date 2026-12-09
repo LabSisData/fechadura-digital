@@ -101,6 +101,36 @@ class VisionTests(unittest.TestCase):
         self.vision._recognize(vector(), 40, cfg)
         self.assertEqual(self.vision._last_unlock, previous)
 
+    def test_face_bench_is_single_use_and_requires_arming(self):
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        cfg = self.store.settings()["access"]
+        now = time.monotonic()
+        with patch("lockapp.core.test_bench_relay", return_value=(True, "Pulso confirmado.")) as pulse:
+            self.vision.arm_face_bench()
+            for _ in range(cfg["confirm_frames"]):
+                self.vision._recognize(vector(1), now, cfg)
+            pulse.assert_not_called()
+            for _ in range(cfg["confirm_frames"]):
+                self.vision._recognize(vector(), now, cfg)
+            pulse.assert_called_once_with()
+            self.assertEqual(self.vision.snapshot()["face_bench_status"], "Pulso confirmado.")
+            self.vision._latched = False
+            self.vision._recognize(vector(), now + cfg["cooldown_seconds"] + 1, cfg)
+            pulse.assert_called_once_with()
+
+    def test_face_bench_expires_without_pulse(self):
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        cfg = self.store.settings()["access"]
+        self.vision.arm_face_bench()
+        with patch("lockapp.core.test_bench_relay") as pulse:
+            now = time.monotonic() + 61
+            for _ in range(cfg["confirm_frames"]):
+                self.vision._recognize(vector(), now, cfg)
+            pulse.assert_not_called()
+            self.assertIn("esgotado", self.vision.snapshot()["face_bench_status"])
+
     def test_preview_encoding_is_rate_limited(self):
         frame = np.zeros((240, 320, 3), dtype=np.uint8)
         encoded = np.array([1, 2, 3], dtype=np.uint8)
@@ -202,6 +232,12 @@ class DummyVision:
         pass
 
     def begin_enroll(self, name):
+        pass
+
+    def cancel_face_bench(self):
+        pass
+
+    def arm_face_bench(self):
         pass
 
 
@@ -376,6 +412,21 @@ class WebTests(unittest.TestCase):
             probe.assert_called_once_with()
             self.assertIn(b"Pulso confirmado.", result.data)
             self.assertEqual(self.vision.relay.until, 0)
+
+    def test_face_bench_route_requires_admin_csrf_and_confirmation(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        with patch.object(self.vision, "arm_face_bench") as arm:
+            self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
+            arm.assert_not_called()
+            with self.client.session_transaction() as sess:
+                sess["admin"] = True
+            self.assertEqual(self.client.post("/diagnostics/face-bench", data={"isolated": "1"}).status_code, 403)
+            self.client.post("/diagnostics/face-bench", data={"_csrf": token})
+            arm.assert_not_called()
+            self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
+            arm.assert_called_once_with()
 
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")

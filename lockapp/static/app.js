@@ -9,7 +9,8 @@ document.querySelectorAll("time[data-timestamp]").forEach(function(el) {
 });
 const statusEl = document.getElementById("live-status");
 const enrollEl = document.getElementById("enroll-status");
-if (statusEl || enrollEl) {
+const faceBenchEl = document.getElementById("face-bench-status");
+if (statusEl || enrollEl || faceBenchEl) {
   let busy = false;
   async function refreshStatus() {
     if (busy || document.hidden) return;
@@ -21,6 +22,7 @@ if (statusEl || enrollEl) {
       if (!response.ok) throw new Error("Falha de status");
       const state = await response.json();
       if (statusEl && statusEl.textContent !== state.status) statusEl.textContent = state.status;
+      if (faceBenchEl && typeof state.face_bench_status === "string") faceBenchEl.textContent = state.face_bench_status;
       if (enrollEl) {
         const text = state.enrollment !== null
           ? "Cadastrando: " + state.enrollment + "/5 amostras"

@@ -219,6 +219,18 @@
           <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo que o professor validou a montagem de baixa tensão, que todos os contatos de saída estão livres e que o firmware de bancada está instalado.</label>
           <button type="submit" id="relay-bench-button">Testar relé físico (bancada)</button>
         </form>
+        <h3>Demonstração facial de bancada</h3>
+        <p class="muted">Autoriza uma única comutação do módulo isolado quando um rosto autorizado for reconhecido dentro de 60 segundos. Não controla uma porta real.</p>
+        <p class="message" id="face-bench-status" role="status" aria-live="polite">{{ snapshot.face_bench_status | default("Desativado.") }}</p>
+        <form method="post" action="{{ url_for('face_bench') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo supervisão do professor e todos os contatos de saída sem carga ou fechadura.</label>
+          <button type="submit">Autorizar demonstração facial de bancada</button>
+        </form>
+        <form method="post" action="{{ url_for('cancel_face_bench') }}" class="spaced">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <button type="submit" class="secondary-button">Cancelar demonstração</button>
+        </form>
         {% endif %}
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
       </section>

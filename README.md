@@ -48,6 +48,10 @@ Em **Configurações → Funcionamento**, clique em **Testar relé (simulação)
 
 O botão **Configurações → Funcionamento → Testar relé físico (bancada)** solicita exclusivamente um pulso fixo de 0,5 segundo pelo Arduino USB, com autenticação administrativa e confirmação de bancada isolada. Não está ligado ao reconhecimento facial nem ao controle de acesso. Os contatos de saída devem permanecer totalmente desconectados. O firmware dedicado está em `arduino/relay_bench/relay_bench.ino`; o professor deve confirmar a polaridade do módulo e configurar a constante de compilação antes de gravar. A confirmação serial indica que o firmware terminou o comando, não que o contato físico comutou. A validação elétrica e física permanece pendente.
 
+### Demonstração facial de bancada supervisionada
+
+Com o modo mock, firmware de bancada já validado e os contatos do módulo livres de qualquer carga, o painel administrativo permite autorizar uma demonstração de reconhecimento por até 60 segundos. Uma única identificação autorizada pode solicitar o pulso de bancada fixo de 0,5 segundo. O resultado fica no painel e no histórico. Se um rosto já foi reconhecido, é preciso aguardar a liberação da trava de repetição e do intervalo de reconhecimento existentes. A autorização não persiste e não configura controle físico de acesso. Não conectar fechadura real.
+
 ## 3. Atualizar o sistema
 
 Encerre a execução manual com Ctrl+C antes de atualizar. Se tiver configurado o serviço systemd descrito abaixo, encerre-o primeiro e use o mesmo usuário da instalação.
