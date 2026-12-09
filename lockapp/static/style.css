@@ -209,3 +209,56 @@ input, select { width: 100%; min-width: 0; min-height: 44px; color: #edf2f7; bac
 .diagnostics-grid > div { border: 1px solid var(--border); border-radius: 10px; background: var(--field); padding: .85rem; min-width: 0; }
 .diagnostics-grid dt { color: var(--muted); font-size: .82rem; line-height: 1.4; }
 .diagnostics-grid dd { margin: .6rem 0 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Tela da câmera sem moldura, ocupando toda a área visível. */
+body[data-page="home"] { margin: 0; overflow: hidden; background: #080d13; }
+body[data-page="home"] .kiosk { position: relative; display: block; width: 100%; height: 100vh; height: 100dvh; min-height: 0; padding: 0; overflow: hidden; }
+body[data-page="home"] .camera-shell, body[data-page="home"] .live-camera {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none;
+  max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #080d13;
+}
+body[data-page="home"] .live-camera img { width: 100%; height: 100%; object-fit: cover; }
+body[data-page="home"] .kiosk-header {
+  position: absolute; z-index: 2; top: 0; left: 0; width: 100%; max-width: none;
+  padding: clamp(.75rem, 2vw, 1.5rem); flex-wrap: nowrap; color: white;
+  background: linear-gradient(rgba(0,0,0,.68), transparent);
+}
+body[data-page="home"] .brand { text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+body[data-page="home"] .brand div > span { color: #f1f5f9; }
+body[data-page="home"] .brand-mark { border: 0; border-radius: 8px; background: #142d40d9; }
+body[data-page="home"] .settings-button { border: 0; background: #101821d9; text-transform: uppercase; }
+body[data-page="home"] .camera-status-overlay {
+  inset: auto 0 0; padding: clamp(3rem, 10vh, 7rem) 1.25rem clamp(2rem, 7vh, 5rem);
+  background: linear-gradient(transparent, rgba(0,0,0,.9));
+}
+body[data-page="home"] .recognition { font-size: clamp(1.5rem, 5vw, 4rem); font-weight: 800; line-height: 1.12; letter-spacing: .025em; text-transform: uppercase; }
+body[data-page="home"] .kiosk-bench-status {
+  position: absolute; bottom: .65rem; left: 1rem; right: 1rem; z-index: 1; margin: 0;
+  text-align: center; color: #e2e8f0; font-size: clamp(.7rem, 1.4vw, 1rem);
+  text-shadow: 0 1px 4px #000; text-transform: uppercase;
+}
+@media (max-width: 520px) { body[data-page="home"] .settings-button span { display: none; } }
+/* Administração compacta: controles essenciais, opções técnicas recolhidas. */
+.admin-layout { grid-template-columns: 205px minmax(0, 1fr); }
+.admin-layout .dashboard { padding: clamp(1rem, 2vw, 1.75rem); }
+.admin-sidebar { gap: 1.1rem; }
+.admin-grid { gap: .85rem; }
+.admin-grid .card { padding: 1rem; border-radius: 10px; }
+.admin-grid .card > h2 { border: 0; padding-bottom: 0; }
+.overview { gap: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.overview-card { padding: .7rem .9rem; border: 0; border-radius: 0; background: transparent; }
+.overview-card strong { font-size: 1.35rem; }
+.overview-card small { font-size: .72rem; }
+.admin-notice { margin: .6rem 0 1rem; padding: .6rem .8rem; font-size: .8rem; }
+.topbar { padding-bottom: .8rem; margin-bottom: .9rem; }
+.advanced-nav summary, .advanced-section summary { cursor: pointer; font-weight: 650; color: var(--accent); padding: .6rem .1rem; }
+.advanced-nav a { margin-left: .65rem; }
+.advanced-content { padding-top: .7rem; }
+#funcionamento { grid-row: 1; grid-column: 2; }
+#pessoas { grid-row: 1; grid-column: 1; }
+@media (max-width: 1080px) {
+  .admin-layout { grid-template-columns: 190px minmax(0, 1fr); }
+  #funcionamento, #pessoas { grid-row: auto; grid-column: auto; }
+  #funcionamento { order: -1; }
+}
+@media (max-width: 760px) { .admin-layout { display: block; } }

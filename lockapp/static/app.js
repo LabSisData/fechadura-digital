@@ -21,9 +21,14 @@ if (statusEl || enrollEl || faceBenchEl) {
       const response = await fetch("/api/status", {cache: "no-store", signal: controller.signal});
       if (!response.ok) throw new Error("Falha de status");
       const state = await response.json();
-      if (statusEl && statusEl.textContent !== state.status) statusEl.textContent = state.status;
+      if (statusEl && typeof state.status === "string") {
+        const kiosk = document.body.dataset.page === "home";
+        const nextText = kiosk ? state.status.toLocaleUpperCase("pt-BR") : state.status;
+        if (statusEl.textContent !== nextText) statusEl.textContent = nextText;
+      }
       if (faceBenchEl && typeof state.face_bench_status === "string") {
-        const benchText = "Bancada: " + state.face_bench_status;
+        const message = "Bancada: " + state.face_bench_status;
+        const benchText = document.body.dataset.page === "home" ? message.toLocaleUpperCase("pt-BR") : message;
         if (faceBenchEl.textContent !== benchText) faceBenchEl.textContent = benchText;
       }
       if (enrollEl) {
@@ -33,7 +38,7 @@ if (statusEl || enrollEl || faceBenchEl) {
         if (enrollEl.textContent !== text) enrollEl.textContent = text;
       }
     } catch (error) {
-      if (statusEl) statusEl.textContent = "Sem comunicação com o sistema";
+      if (statusEl) statusEl.textContent = document.body.dataset.page === "home" ? "SEM COMUNICAÇÃO COM O SISTEMA" : "Sem comunicação com o sistema";
       if (faceBenchEl) faceBenchEl.textContent = "Bancada: estado indisponível.";
       if (enrollEl) enrollEl.textContent = "Não foi possível consultar o cadastro.";
     } finally {
@@ -119,18 +124,15 @@ if (cameraRestartForm) {
   }
 }
 
-// Demonstração visual isolada: não envia requisições ou comandos de hardware.
-const relaySimulationButton = document.getElementById("relay-simulation-button");
-const relaySimulationStatus = document.getElementById("relay-simulation-status");
-if (relaySimulationButton && relaySimulationStatus) {
-  relaySimulationButton.disabled = false;
-  relaySimulationButton.addEventListener("click", function () {
-    if (relaySimulationButton.disabled) return;
-    relaySimulationButton.disabled = true;
-    relaySimulationStatus.textContent = "Estado simulado: ligado.";
-    window.setTimeout(function () {
-      relaySimulationStatus.textContent = "Estado simulado: desligado. Teste visual concluído.";
-      relaySimulationButton.disabled = false;
-    }, 1500);
-  });
+// Abre configurações avançadas a partir dos links de navegação.
+function revealSection() {
+  const id = window.location.hash.slice(1);
+  const section = id && document.getElementById(id);
+  const details = section && section.querySelector("details.advanced-section");
+  if (details) {
+    details.open = true;
+    section.scrollIntoView({block: "start"});
+  }
 }
+window.addEventListener("hashchange", revealSection);
+revealSection();

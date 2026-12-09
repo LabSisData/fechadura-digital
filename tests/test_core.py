@@ -379,18 +379,19 @@ class WebTests(unittest.TestCase):
             probe.assert_called_once_with()
             self.assertIn(b"Arduino respondeu OK.", response.data)
 
-    def test_relay_visual_simulation_only_on_mock_admin_panel(self):
+    def test_relay_panel_removes_visual_simulation_and_preserves_bench_controls(self):
         self.assertNotIn(b'relay-simulation-button', self.client.get("/").data)
         self.assertEqual(self.client.get("/settings").status_code, 302)
         with self.client.session_transaction() as sess:
             sess["admin"] = True
         page = self.client.get("/settings").data
-        self.assertIn(b'id="relay-simulation-button"', page)
-        self.assertIn(b'id="relay-simulation-status"', page)
+        self.assertNotIn(b'id="relay-simulation-button"', page)
+        self.assertIn(b'id="relay-bench-button"', page)
+        self.assertIn(b'id="face-bench-status"', page)
         self.assertEqual(self.vision.relay.until, 0)
         snapshot = dict(self.vision.snapshot(), relay_mode="gpio")
         with patch.object(self.vision, "snapshot", return_value=snapshot):
-            self.assertNotIn(b'id="relay-simulation-button"', self.client.get("/settings").data)
+            self.assertNotIn(b'id="relay-bench-button"', self.client.get("/settings").data)
 
     def test_bench_relay_requires_admin_csrf_mock_and_confirmation(self):
         self.client.get("/login")
@@ -467,7 +468,7 @@ class WebTests(unittest.TestCase):
     def test_loopback_main_and_csp(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Procurando rostos", response.data)
+        self.assertIn(b"PROCURANDO ROSTOS", response.data)
         self.assertIn("frame-ancestors", response.headers["Content-Security-Policy"])
 
 

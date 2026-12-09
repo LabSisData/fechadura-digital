@@ -40,13 +40,12 @@ v4l2-ctl --list-devices
 
 Em modo de simulação, com o Arduino usando o firmware de diagnóstico TESTE/OK e sem relé ou cargas conectados, acesse **Configurações → Arduino (USB)**. Confirme a condição de bancada e clique em **Testar comunicação com Arduino**. O teste usa /dev/ttyUSB0 a 9600 baud; feche outros programas que utilizem a porta serial. A mensagem do resultado aparece no topo do painel. O diagnóstico não altera o modo de relé e não implementa acionamento físico.
 
-### Teste visual do relé
-
-Em **Configurações → Funcionamento**, clique em **Testar relé (simulação)**. O indicador visual alterna para ligado e retorna a desligado após 1,5 segundo. A demonstração é executada somente no navegador e não comprova funcionamento físico, não envia comandos seriais e não altera o GPIO. O botão é exibido apenas no modo mock.
 
 ### Teste físico isolado do relé (bancada supervisionada)
 
-O botão **Configurações → Funcionamento → Testar relé físico (bancada)** solicita exclusivamente um pulso fixo de 0,5 segundo pelo Arduino USB, com autenticação administrativa e confirmação de bancada isolada. Não está ligado ao reconhecimento facial nem ao controle de acesso. Os contatos de saída devem permanecer totalmente desconectados. O firmware dedicado está em `arduino/relay_bench/relay_bench.ino`; o professor deve confirmar a polaridade do módulo e configurar a constante de compilação antes de gravar. A confirmação serial indica que o firmware terminou o comando, não que o contato físico comutou. A validação elétrica e física permanece pendente.
+O painel mostra os controles de bancada em **Configurações → Relé / Arduino USB**. A câmera preenche a tela, com texto em maiúsculas; ajustes técnicos ficam recolhidos. O botão de simulação visual foi removido, mas o modo mock continua sendo a configuração segura de inicialização.
+
+O botão **Configurações → Relé / Arduino USB → Testar relé físico (bancada)** solicita exclusivamente um pulso fixo de 0,5 segundo pelo Arduino USB, com autenticação administrativa e confirmação de bancada isolada. Não está ligado ao reconhecimento facial nem ao controle de acesso. Os contatos de saída devem permanecer totalmente desconectados. O firmware dedicado está em `arduino/relay_bench/relay_bench.ino`; o professor deve confirmar a polaridade do módulo e configurar a constante de compilação antes de gravar. A confirmação serial indica que o firmware terminou o comando, não que o contato físico comutou. A validação elétrica e física permanece pendente.
 
 ### Demonstração facial de bancada supervisionada
 

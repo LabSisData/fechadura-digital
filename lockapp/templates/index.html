@@ -13,19 +13,17 @@
   <main class="kiosk">
     <header class="kiosk-header">
       <div class="brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData · Controle de acesso</span></div></div>
-      <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg>Configurações</a>
+      <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg><span>Configurações</span></a>
     </header>
     <div class="camera-shell">
-      <div class="camera-heading"><span class="camera-indicator" aria-hidden="true"></span><span>Câmera de identificação</span></div>
       <div class="live-camera">
       <img src="{{ url_for('video') }}" alt="Imagem ao vivo da câmera" draggable="false">
       <div class="camera-status-overlay">
-        <p id="live-status" class="recognition" role="status" aria-live="polite">Procurando rostos</p>
+        <p id="live-status" class="recognition" role="status" aria-live="polite">PROCURANDO ROSTOS</p>
       </div>
       </div>
-      <div class="camera-footer">Posicione-se de frente para a câmera, uma pessoa por vez.</div>
       {% if session.get("admin") %}
-      <p class="message" id="face-bench-status" role="status" aria-live="polite">Consultando demonstração de bancada…</p>
+      <p class="kiosk-bench-status" id="face-bench-status" role="status" aria-live="polite">CONSULTANDO TESTE DE BANCADA…</p>
       {% endif %}
     </div>
   </main>
@@ -55,12 +53,15 @@
         <a href="#pessoas">Pessoas cadastradas</a>
         <a href="#cadastro">Novo cadastro</a>
         <a href="#camera">Câmera</a>
-        <a href="#acesso">Controle de acesso</a>
-        <a href="#seguranca">Segurança</a>
-        <a href="#funcionamento">Funcionamento</a>
-        <a href="#historico">Histórico de eventos</a>
-        <a href="#diagnosticos">Diagnósticos</a>
-        <a href="#arduino">Arduino (USB)</a>
+        <a href="#funcionamento">Relé / Arduino</a>
+        <a href="#historico">Histórico</a>
+        <details class="advanced-nav">
+          <summary>Avançado</summary>
+          <a href="#acesso">Reconhecimento</a>
+          <a href="#seguranca">Senha</a>
+          <a href="#diagnosticos">Diagnósticos</a>
+          <a href="#arduino">Comunicação USB</a>
+        </details>
       </nav>
       <div class="sidebar-footer">
         <span class="muted small">Administração local</span>
@@ -69,7 +70,7 @@
     </aside>
     <main class="dashboard" id="visao-geral">
     <header class="topbar">
-      <div><p class="eyebrow">LabSisData / Administração</p><h1>Painel administrativo</h1><p class="muted">Gerencie a câmera, os cadastros e o funcionamento do sistema.</p></div>
+      <div><p class="eyebrow">LabSisData / Administração</p><h1>Configurações</h1></div>
       <div class="top-actions">
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -87,7 +88,7 @@
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong><small>Sem permissão ativa</small></div>
       <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ "Simulação" if snapshot.relay_mode == "mock" else "GPIO" }}</strong><small>{{ "Sem acionamento físico" if snapshot.relay_mode == "mock" else "Modo físico configurado" }}</small></div>
     </section>
-    <div class="admin-notice"><strong>Ambiente local</strong><span>O reconhecimento facial isolado não substitui autenticação adicional nem validação física de segurança.</span></div>
+    <p class="admin-notice"><strong>Protótipo de bancada.</strong> Não conectar uma fechadura real antes da validação técnica.</p>
     <div class="settings-grid admin-grid">
       <section class="card people-card" id="pessoas">
         <h2>Pessoas autorizadas</h2>
@@ -157,7 +158,7 @@
         </form>
       </section>
       <section class="card" id="arduino">
-        <h2>Diagnóstico Arduino (USB)</h2>
+        <details class="advanced-section"><summary>Diagnóstico Arduino (USB)</summary><div class="advanced-content">
         <p class="muted">Porta /dev/ttyUSB0 · 9600 baud. Apenas verifica a comunicação com o firmware TESTE/OK. Não aciona saídas.</p>
         {% if snapshot.relay_mode == "mock" %}
         <form method="post" action="{{ url_for('arduino_diagnostics') }}">
@@ -168,9 +169,10 @@
         {% else %}
         <p class="muted">Disponível somente em simulação.</p>
         {% endif %}
+      </div></details>
       </section>
       <section class="card access-card" id="acesso">
-        <h2>Controle de acesso</h2>
+        <details class="advanced-section"><summary>Controle de acesso</summary><div class="advanced-content">
         <p class="muted">Valores conservadores. Ajuste somente após testar a câmera e avaliar erros de reconhecimento.</p>
         <form method="post" action="{{ url_for('access') }}" class="form-grid">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -189,9 +191,10 @@
           <button type="submit">Salvar controle de acesso</button>
         </form>
         <p class="muted small">Estes parâmetros não substituem prova de vivacidade nem autenticação adicional.</p>
+      </div></details>
       </section>
       <section class="card security-card" id="seguranca">
-        <h2>Senha administrativa</h2>
+        <details class="advanced-section"><summary>Senha administrativa</summary><div class="advanced-content">
         <p class="muted">Para alterar a senha, informe a atual e defina outra com pelo menos 12 caracteres.</p>
         <form method="post" action="{{ url_for('change_password') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -206,39 +209,35 @@
           </label>
           <button type="submit">Alterar senha</button>
         </form>
+      </div></details>
       </section>
       <section class="card system-card" id="funcionamento">
-        <h2>Funcionamento</h2>
-        <p>Relé: <strong>{{ "Simulação (sem acionamento)" if snapshot.relay_mode == "mock" else "GPIO real" }}</strong></p>
+        <h2>Relé / Arduino USB</h2>
+        <p class="muted">{{ "Acionamento físico de bancada, sob autorização." if snapshot.relay_mode == "mock" else "GPIO real configurado localmente." }}</p>
         {% if snapshot.relay_mode == "mock" %}
-        <div id="relay-simulation">
-          <p class="muted">Teste visual independente do reconhecimento facial. Não envia comandos ao Arduino nem altera os GPIOs.</p>
-          <p class="message" id="relay-simulation-status" role="status" aria-live="polite">Estado simulado: desligado.</p>
-          <button type="button" id="relay-simulation-button" disabled>Testar relé (simulação)</button>
-        </div>
         <form method="post" action="{{ url_for('relay_bench_diagnostics') }}" class="spaced" data-confirm="Solicitar um pulso de bancada de 0,5 segundo?">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <p class="muted">Teste físico isolado via Arduino USB. Não libera acesso e não deve ser usado com uma fechadura ou carga conectada.</p>
+          <p class="muted">Pulso físico de 0,5 segundo para teste isolado.</p>
           <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo que o professor validou a montagem de baixa tensão, que todos os contatos de saída estão livres e que o firmware de bancada está instalado.</label>
           <button type="submit" id="relay-bench-button">Testar relé físico (bancada)</button>
         </form>
-        <h3>Demonstração facial de bancada</h3>
-        <p class="muted">Autoriza uma única comutação do módulo isolado quando um rosto autorizado for reconhecido dentro de 60 segundos. Não controla uma porta real.</p>
+        <h3>Reconhecimento facial + relé</h3>
+        <p class="muted">Um acionamento físico autorizado em até 60 segundos. A câmera abre automaticamente.</p>
         <p class="message" id="face-bench-status" role="status" aria-live="polite">{{ snapshot.face_bench_status | default("Desativado.") }}</p>
         <form method="post" action="{{ url_for('face_bench') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo supervisão do professor e todos os contatos de saída sem carga ou fechadura.</label>
-          <button type="submit">Autorizar demonstração facial de bancada</button>
+          <button type="submit">Autorizar teste facial e abrir câmera</button>
         </form>
         <form method="post" action="{{ url_for('cancel_face_bench') }}" class="spaced">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <button type="submit" class="secondary-button">Cancelar demonstração</button>
         </form>
         {% endif %}
-        <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
+        <p class="muted small">Somente bancada sem carga; nenhuma alteração ao controle de acesso físico permanente.</p>
       </section>
       <section class="card diagnostics-card" id="diagnosticos" data-diagnostics-url="{{ url_for('diagnostics') }}">
-        <h2>Diagnósticos do sistema</h2>
+        <details class="advanced-section"><summary>Diagnósticos do sistema</summary><div class="advanced-content">
         <p class="muted">Métricas locais, atualizadas a cada cinco segundos. Dados indisponíveis aparecem como —.</p>
         <dl class="diagnostics-grid">
           {% for key, label in [
@@ -251,6 +250,7 @@
         </dl>
         <p class="muted small" id="diagnostics-status" role="status">Aguardando primeira leitura.</p>
         <p class="muted small">O tempo por quadro inclui detecção e reconhecimento quando aplicável; não representa latência de abertura da porta.</p>
+      </div></details>
       </section>
       <section class="card history-card" id="historico">
         <h2>Histórico de eventos</h2>
