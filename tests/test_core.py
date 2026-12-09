@@ -321,6 +321,28 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("status", data)
         self.assertIn(b'id="diagnosticos"', self.client.get("/settings").data)
 
+    def test_arduino_diagnostic_requires_admin_csrf_and_confirmation(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        with patch("lockapp.server.test_arduino_connection", return_value=(True, "Arduino respondeu OK.")) as probe:
+            self.assertEqual(self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"}).status_code, 302)
+            probe.assert_not_called()
+            self.client.post("/login", data={"password": "Senha Segura 12345", "_csrf": token})
+            with self.client.session_transaction() as sess:
+                token = sess["csrf"]
+            self.assertIn(b"Testar comunica", self.client.get("/settings").data)
+            self.assertEqual(self.client.post("/diagnostics/arduino", data={"disconnected": "1"}).status_code, 403)
+            self.client.post("/diagnostics/arduino", data={"_csrf": token})
+            probe.assert_not_called()
+            self.vision.relay.mode = "gpio"
+            self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"})
+            probe.assert_not_called()
+            self.vision.relay.mode = "mock"
+            response = self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"}, follow_redirects=True)
+            probe.assert_called_once_with()
+            self.assertIn(b"Arduino respondeu OK.", response.data)
+
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")
         with self.client.session_transaction() as sess:

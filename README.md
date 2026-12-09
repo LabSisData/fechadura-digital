@@ -36,6 +36,10 @@ Para verificar a câmera, se necessário:
 v4l2-ctl --list-devices
 ```
 
+### Diagnóstico USB do Arduino (opcional)
+
+Em modo de simulação, com o Arduino usando o firmware de diagnóstico TESTE/OK e sem relé ou cargas conectados, acesse **Configurações → Arduino (USB)**. Confirme a condição de bancada e clique em **Testar comunicação com Arduino**. O teste usa /dev/ttyUSB0 a 9600 baud; feche outros programas que utilizem a porta serial. A mensagem do resultado aparece no topo do painel. O diagnóstico não altera o modo de relé e não implementa acionamento físico.
+
 ## 3. Atualizar o sistema
 
 Encerre a execução manual com Ctrl+C antes de atualizar. Se tiver configurado o serviço systemd descrito abaixo, encerre-o primeiro e use o mesmo usuário da instalação.

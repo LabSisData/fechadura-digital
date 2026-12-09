@@ -9,6 +9,7 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
 from .diagnostics import SystemMetrics
+from .serial_diagnostics import test_arduino_connection
 
 ATTEMPTS = deque()
 
@@ -142,6 +143,18 @@ def create_app(store, vision):
     @admin_only
     def diagnostics():
         return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot()})
+
+    @app.post("/diagnostics/arduino")
+    @admin_only
+    def arduino_diagnostics():
+        if vision.relay.mode != "mock":
+            flash("Diagnóstico disponível somente em simulação.")
+        elif request.form.get("disconnected") != "1":
+            flash("Confirme que o relé e quaisquer cargas estão desconectados do Arduino.")
+        else:
+            _, message = test_arduino_connection()
+            flash(message)
+        return redirect(url_for("settings"))
 
     @app.post("/change-password")
     @admin_only

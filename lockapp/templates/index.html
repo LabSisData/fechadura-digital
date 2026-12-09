@@ -57,6 +57,7 @@
         <a href="#funcionamento">Funcionamento</a>
         <a href="#historico">Histórico de eventos</a>
         <a href="#diagnosticos">Diagnósticos</a>
+        <a href="#arduino">Arduino (USB)</a>
       </nav>
       <div class="sidebar-footer">
         <span class="muted small">Administração local</span>
@@ -151,6 +152,19 @@
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <button type="submit" class="secondary-button">Reiniciar câmera</button>
         </form>
+      </section>
+      <section class="card" id="arduino">
+        <h2>Diagnóstico Arduino (USB)</h2>
+        <p class="muted">Porta /dev/ttyUSB0 · 9600 baud. Apenas verifica a comunicação com o firmware TESTE/OK. Não aciona saídas.</p>
+        {% if snapshot.relay_mode == "mock" %}
+        <form method="post" action="{{ url_for('arduino_diagnostics') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <label class="check"><input type="checkbox" name="disconnected" value="1" required> Confirmo que o relé e quaisquer cargas estão desconectados do Arduino e que o firmware de diagnóstico está instalado.</label>
+          <button type="submit">Testar comunicação com Arduino</button>
+        </form>
+        {% else %}
+        <p class="muted">Disponível somente em simulação.</p>
+        {% endif %}
       </section>
       <section class="card access-card" id="acesso">
         <h2>Controle de acesso</h2>
