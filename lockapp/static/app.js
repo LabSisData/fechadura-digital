@@ -128,26 +128,25 @@ if (cameraRestartForm) {
 const dashboard = document.querySelector(".admin-layout");
 if (dashboard) {
   const pages = {
-    "visao-geral": ["overview", "Visão geral", "Gerencie o reconhecimento e acompanhe o sistema."],
-    "pessoas": ["people", "Pessoas", "Cadastros e permissões de reconhecimento."],
-    "cadastro": ["people", "Pessoas", "Cadastros e permissões de reconhecimento."],
-    "camera": ["camera", "Câmera", "Prévia e ajustes da captura."],
-    "funcionamento": ["relay", "Relé e Arduino", "Controles e diagnóstico do módulo USB."],
-    "arduino": ["relay", "Relé e Arduino", "Controles e diagnóstico do módulo USB."],
-    "historico": ["history", "Histórico", "Consulte os eventos registrados."],
-    "acesso": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."],
-    "seguranca": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."],
-    "diagnosticos": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."]
+    "visao-geral": ["overview", "Visão geral"],
+    "pessoas": ["people", "Pessoas"],
+    "cadastro": ["people", "Pessoas"],
+    "camera": ["camera", "Câmera"],
+    "funcionamento": ["relay", "Relé e Arduino"],
+    "arduino": ["relay", "Relé e Arduino"],
+    "historico": ["history", "Histórico"],
+    "acesso": ["advanced", "Configurações avançadas"],
+    "seguranca": ["advanced", "Configurações avançadas"],
+    "diagnosticos": ["advanced", "Configurações avançadas"]
   };
   const panels = dashboard.querySelectorAll("[data-admin-view]");
   const navLinks = dashboard.querySelectorAll("[data-view-link]");
   function renderView() {
     const requested = window.location.hash.slice(1);
     const key = Object.prototype.hasOwnProperty.call(pages, requested) ? requested : "visao-geral";
-    const [view, title, subtitle] = pages[key];
+    const [view, title] = pages[key];
     dashboard.dataset.view = view;
     dashboard.querySelector("#dashboard-title").textContent = title;
-    dashboard.querySelector("#dashboard-subtitle").textContent = subtitle;
     dashboard.querySelector("[data-overview]").hidden = view !== "overview";
     panels.forEach(panel => { panel.hidden = !panel.dataset.adminView.split(" ").includes(view); });
     navLinks.forEach(link => {
