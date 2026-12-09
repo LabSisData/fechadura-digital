@@ -356,6 +356,27 @@ class WebTests(unittest.TestCase):
         with patch.object(self.vision, "snapshot", return_value=snapshot):
             self.assertNotIn(b'id="relay-simulation-button"', self.client.get("/settings").data)
 
+    def test_bench_relay_requires_admin_csrf_mock_and_confirmation(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        with patch("lockapp.server.test_bench_relay", return_value=(True, "Pulso confirmado.")) as probe:
+            self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"})
+            probe.assert_not_called()
+            with self.client.session_transaction() as sess:
+                sess["admin"] = True
+            self.assertIn(b'id="relay-bench-button"', self.client.get("/settings").data)
+            self.assertEqual(self.client.post("/diagnostics/relay-bench", data={"isolated": "1"}).status_code, 403)
+            self.client.post("/diagnostics/relay-bench", data={"_csrf": token})
+            self.vision.relay.mode = "gpio"
+            self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"})
+            probe.assert_not_called()
+            self.vision.relay.mode = "mock"
+            result = self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"}, follow_redirects=True)
+            probe.assert_called_once_with()
+            self.assertIn(b"Pulso confirmado.", result.data)
+            self.assertEqual(self.vision.relay.until, 0)
+
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")
         with self.client.session_transaction() as sess:

@@ -9,7 +9,7 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
 from .diagnostics import SystemMetrics
-from .serial_diagnostics import test_arduino_connection
+from .serial_diagnostics import test_arduino_connection, test_bench_relay
 
 ATTEMPTS = deque()
 
@@ -153,6 +153,18 @@ def create_app(store, vision):
             flash("Confirme que o relé e quaisquer cargas estão desconectados do Arduino.")
         else:
             _, message = test_arduino_connection()
+            flash(message)
+        return redirect(url_for("settings"))
+
+    @app.post("/diagnostics/relay-bench")
+    @admin_only
+    def relay_bench_diagnostics():
+        if vision.relay.mode != "mock":
+            flash("Teste de bancada disponível somente em simulação.")
+        elif request.form.get("isolated") != "1":
+            flash("Confirme a bancada isolada, sem cargas nos contatos do relé.")
+        else:
+            _, message = test_bench_relay()
             flash(message)
         return redirect(url_for("settings"))
 

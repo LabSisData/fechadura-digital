@@ -213,6 +213,12 @@
           <p class="message" id="relay-simulation-status" role="status" aria-live="polite">Estado simulado: desligado.</p>
           <button type="button" id="relay-simulation-button" disabled>Testar relé (simulação)</button>
         </div>
+        <form method="post" action="{{ url_for('relay_bench_diagnostics') }}" class="spaced" data-confirm="Solicitar um pulso de bancada de 0,5 segundo?">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <p class="muted">Teste físico isolado via Arduino USB. Não libera acesso e não deve ser usado com uma fechadura ou carga conectada.</p>
+          <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo que o professor validou a montagem de baixa tensão, que todos os contatos de saída estão livres e que o firmware de bancada está instalado.</label>
+          <button type="submit" id="relay-bench-button">Testar relé físico (bancada)</button>
+        </form>
         {% endif %}
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
       </section>
