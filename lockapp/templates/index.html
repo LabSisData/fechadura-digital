@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Fechadura Digital</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if page != "home" %}<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">{% endif %}
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 <body data-page="{{ page }}">
@@ -30,8 +31,9 @@
 {% elif page == "login" %}
   <main class="card auth">
     <div class="brand auth-brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData</span></div></div>
-    <h1>Configurações</h1>
-    <p class="muted">Acesso administrativo local</p>
+    <p class="section-kicker">ADMINISTRAÇÃO</p>
+    <h1>Entrar no painel</h1>
+    <p class="muted">Informe sua senha para continuar.</p>
     {% with messages = get_flashed_messages() %}
       {% for message in messages %}<p class="message" role="alert">{{ message }}</p>{% endfor %}
     {% endwith %}
@@ -48,29 +50,27 @@
     <aside class="admin-sidebar">
       <div class="brand sidebar-brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData</span></div></div>
       <nav class="admin-nav" aria-label="Navegação administrativa">
-        <p class="nav-label">Painel</p>
-        <a href="#visao-geral">Visão geral</a>
-        <a href="#pessoas">Pessoas cadastradas</a>
-        <a href="#cadastro">Novo cadastro</a>
-        <a href="#camera">Câmera</a>
-        <a href="#funcionamento">Relé / Arduino</a>
-        <a href="#historico">Histórico</a>
-        <details class="advanced-nav">
-          <summary>Avançado</summary>
-          <a href="#acesso">Reconhecimento</a>
-          <a href="#seguranca">Senha</a>
-          <a href="#diagnosticos">Diagnósticos</a>
-          <a href="#arduino">Comunicação USB</a>
-        </details>
+        <p class="nav-label">GERENCIAR</p>
+        <a href="#visao-geral" data-view-link="overview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg><span>Visão geral</span></a>
+        <a href="#pessoas" data-view-link="people"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg><span>Pessoas</span></a>
+        <a href="#cadastro" data-view-link="people"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg><span>Novo cadastro</span></a>
+        <a href="#camera" data-view-link="camera"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Câmera</span></a>
+        <a href="#funcionamento" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg><span>Relé e Arduino</span></a>
+        <a href="#historico" data-view-link="history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></a>
+        <p class="nav-label advanced-label">SISTEMA</p>
+        <a href="#acesso" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span>Configurações avançadas</span></a>
+        <a href="#seguranca" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span>Senha</span></a>
+        <a href="#diagnosticos" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg><span>Diagnósticos</span></a>
+        <a href="#arduino" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v16m0-16-3 3m3-3 3 3M12 15l-5-4V8m5 4 5-4V5"/><circle cx="7" cy="7" r="1"/><circle cx="12" cy="20" r="1.5"/><rect x="16" y="3" width="2" height="2"/></svg><span>Comunicação USB</span></a>
       </nav>
       <div class="sidebar-footer">
-        <span class="muted small">Administração local</span>
-        <a class="secondary-button" href="{{ url_for('home') }}">Voltar à câmera</a>
+        <span class="local-indicator"><span aria-hidden="true"></span> Ambiente local</span>
+        <a class="secondary-button" href="{{ url_for('home') }}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg> Voltar à câmera</a>
       </div>
     </aside>
     <main class="dashboard" id="visao-geral">
     <header class="topbar">
-      <div><p class="eyebrow">LabSisData / Administração</p><h1>Configurações</h1></div>
+      <div><p class="eyebrow">LabSisData / Administração</p><h1 id="dashboard-title">Visão geral</h1><p id="dashboard-subtitle" class="dashboard-subtitle">Gerencie o reconhecimento e acompanhe o sistema.</p></div>
       <div class="top-actions">
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -82,7 +82,7 @@
       {% for message in messages %}<p class="message" role="status">{{ message }}</p>{% endfor %}
     {% endwith %}
     {% set active_count = people | selectattr('enabled') | list | length %}
-    <section class="overview" aria-label="Resumo do sistema">
+    <section class="overview" data-overview aria-label="Resumo do sistema">
       <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong><small>Total de cadastros</small></div>
       <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong><small>Com permissão ativa</small></div>
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong><small>Sem permissão ativa</small></div>
@@ -90,13 +90,13 @@
     </section>
     <p class="admin-notice"><strong>Protótipo de bancada.</strong> Não conectar uma fechadura real antes da validação técnica.</p>
     <div class="settings-grid admin-grid">
-      <section class="card people-card" id="pessoas">
-        <h2>Pessoas autorizadas</h2>
+      <section class="card people-card" id="pessoas" data-admin-view="overview people">
+        <header class="panel-heading"><div><p class="section-kicker">CADASTROS</p><h2>Pessoas cadastradas</h2></div><a href="#cadastro" class="secondary-button compact-link">+ Cadastrar</a></header>
         {% if people %}
           <div class="people">
           {% for person in people %}
             <div class="person">
-              <div><strong>{{ person.name }}</strong><span class="person-status {{ 'enabled' if person.enabled else 'blocked' }}">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div>
+              <div class="person-identity"><span class="person-avatar" aria-hidden="true">{{ person.name[:1] | upper }}</span><div><strong>{{ person.name }}</strong><span class="person-status {{ 'enabled' if person.enabled else 'blocked' }}">{{ "Autorizada" if person.enabled else "Bloqueada" }}</span></div></div>
               <form method="post" action="{{ url_for('permission', person_id=person.id) }}">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="enabled" value="{{ '0' if person.enabled else '1' }}">
@@ -111,8 +111,8 @@
           </div>
         {% else %}<p class="empty-state">Nenhuma pessoa cadastrada.</p>{% endif %}
       </section>
-      <section class="card enroll-card" id="cadastro">
-        <h2>Cadastrar pessoa</h2>
+      <section class="card enroll-card" id="cadastro" data-admin-view="people">
+        <header class="panel-heading"><div><p class="section-kicker">CADASTROS</p><h2>Cadastrar pessoa</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg></header>
         <p class="muted">Uma pessoa por vez, olhando para a câmera. Cinco amostras são capturadas automaticamente, sem armazenar fotografias.</p>
         <form method="post" action="{{ url_for('enroll') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -123,8 +123,8 @@
         <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result }}</p>
         <p class="muted small">Obtenha consentimento e informe a finalidade antes de coletar dados biométricos.</p>
       </section>
-      <section class="card camera-card" id="camera">
-        <h2>Câmera</h2>
+      <section class="card camera-card" id="camera" data-admin-view="camera">
+        <header class="panel-heading"><div><p class="section-kicker">DISPOSITIVOS</p><h2>Câmera</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></header>
         <div class="preview"><img src="{{ url_for('video') }}" alt="Prévia da câmera"></div>
         <p id="live-status" class="muted" aria-live="polite">{{ snapshot.status }}</p>
         <form method="post" action="{{ url_for('camera') }}" class="form-grid">
@@ -157,7 +157,7 @@
           <button type="submit" class="secondary-button">Reiniciar câmera</button>
         </form>
       </section>
-      <section class="card" id="arduino">
+      <section class="card" id="arduino" data-admin-view="relay">
         <details class="advanced-section"><summary>Diagnóstico Arduino (USB)</summary><div class="advanced-content">
         <p class="muted">Porta /dev/ttyUSB0 · 9600 baud. Apenas verifica a comunicação com o firmware TESTE/OK. Não aciona saídas.</p>
         {% if snapshot.relay_mode == "mock" %}
@@ -171,7 +171,7 @@
         {% endif %}
       </div></details>
       </section>
-      <section class="card access-card" id="acesso">
+      <section class="card access-card" id="acesso" data-admin-view="advanced">
         <details class="advanced-section"><summary>Controle de acesso</summary><div class="advanced-content">
         <p class="muted">Valores conservadores. Ajuste somente após testar a câmera e avaliar erros de reconhecimento.</p>
         <form method="post" action="{{ url_for('access') }}" class="form-grid">
@@ -193,7 +193,7 @@
         <p class="muted small">Estes parâmetros não substituem prova de vivacidade nem autenticação adicional.</p>
       </div></details>
       </section>
-      <section class="card security-card" id="seguranca">
+      <section class="card security-card" id="seguranca" data-admin-view="advanced">
         <details class="advanced-section"><summary>Senha administrativa</summary><div class="advanced-content">
         <p class="muted">Para alterar a senha, informe a atual e defina outra com pelo menos 12 caracteres.</p>
         <form method="post" action="{{ url_for('change_password') }}">
@@ -211,8 +211,8 @@
         </form>
       </div></details>
       </section>
-      <section class="card system-card" id="funcionamento">
-        <h2>Relé / Arduino USB</h2>
+      <section class="card system-card" id="funcionamento" data-admin-view="overview relay">
+        <header class="panel-heading"><div><p class="section-kicker">DISPOSITIVOS</p><h2>Relé / Arduino USB</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg></header>
         <p class="muted">{{ "Acionamento físico de bancada, sob autorização." if snapshot.relay_mode == "mock" else "GPIO real configurado localmente." }}</p>
         {% if snapshot.relay_mode == "mock" %}
         <form method="post" action="{{ url_for('relay_bench_diagnostics') }}" class="spaced" data-confirm="Solicitar um pulso de bancada de 0,5 segundo?">
@@ -221,6 +221,7 @@
           <label class="check"><input type="checkbox" name="isolated" value="1" required> Confirmo que o professor validou a montagem de baixa tensão, que todos os contatos de saída estão livres e que o firmware de bancada está instalado.</label>
           <button type="submit" id="relay-bench-button">Testar relé físico (bancada)</button>
         </form>
+        <div class="panel-divider"></div>
         <h3>Reconhecimento facial + relé</h3>
         <p class="muted">Um acionamento físico autorizado em até 60 segundos. A câmera abre automaticamente.</p>
         <p class="message" id="face-bench-status" role="status" aria-live="polite">{{ snapshot.face_bench_status | default("Desativado.") }}</p>
@@ -236,7 +237,7 @@
         {% endif %}
         <p class="muted small">Somente bancada sem carga; nenhuma alteração ao controle de acesso físico permanente.</p>
       </section>
-      <section class="card diagnostics-card" id="diagnosticos" data-diagnostics-url="{{ url_for('diagnostics') }}">
+      <section class="card diagnostics-card" id="diagnosticos" data-admin-view="advanced" data-diagnostics-url="{{ url_for('diagnostics') }}">
         <details class="advanced-section"><summary>Diagnósticos do sistema</summary><div class="advanced-content">
         <p class="muted">Métricas locais, atualizadas a cada cinco segundos. Dados indisponíveis aparecem como —.</p>
         <dl class="diagnostics-grid">
@@ -252,8 +253,8 @@
         <p class="muted small">O tempo por quadro inclui detecção e reconhecimento quando aplicável; não representa latência de abertura da porta.</p>
       </div></details>
       </section>
-      <section class="card history-card" id="historico">
-        <h2>Histórico de eventos</h2>
+      <section class="card history-card" id="historico" data-admin-view="history">
+        <header class="panel-heading"><div><p class="section-kicker">AUDITORIA</p><h2>Histórico de eventos</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></header>
         <p class="muted">Registros dos últimos sete dias, sem nomes ou dados biométricos. Uma liberação registrada não comprova que a porta foi aberta.</p>
         <form class="history-filters" method="get" action="{{ url_for('settings', _anchor='historico') }}">
           <label for="audit-event">Tipo de evento

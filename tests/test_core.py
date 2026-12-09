@@ -308,6 +308,10 @@ class WebTests(unittest.TestCase):
         self.assertIn('data-metric="authorized">1</strong>', page)
         self.assertIn('data-metric="blocked">1</strong>', page)
         self.assertIn("Sem acionamento físico", page)
+        self.assertIn("admin.css", page)
+        self.assertIn('id="dashboard-title"', page)
+        self.assertIn('data-admin-view="overview people"', page)
+        self.assertIn('data-view-link="relay"', page)
 
     def test_audit_history_filters_and_pagination(self):
         now = int(time.time())

@@ -124,15 +124,43 @@ if (cameraRestartForm) {
   }
 }
 
-// Abre configurações avançadas a partir dos links de navegação.
-function revealSection() {
-  const id = window.location.hash.slice(1);
-  const section = id && document.getElementById(id);
-  const details = section && section.querySelector("details.advanced-section");
-  if (details) {
-    details.open = true;
-    section.scrollIntoView({block: "start"});
+// Navigation is progressive enhancement: without JS every form remains available.
+const dashboard = document.querySelector(".admin-layout");
+if (dashboard) {
+  const pages = {
+    "visao-geral": ["overview", "Visão geral", "Gerencie o reconhecimento e acompanhe o sistema."],
+    "pessoas": ["people", "Pessoas", "Cadastros e permissões de reconhecimento."],
+    "cadastro": ["people", "Pessoas", "Cadastros e permissões de reconhecimento."],
+    "camera": ["camera", "Câmera", "Prévia e ajustes da captura."],
+    "funcionamento": ["relay", "Relé e Arduino", "Controles e diagnóstico do módulo USB."],
+    "arduino": ["relay", "Relé e Arduino", "Controles e diagnóstico do módulo USB."],
+    "historico": ["history", "Histórico", "Consulte os eventos registrados."],
+    "acesso": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."],
+    "seguranca": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."],
+    "diagnosticos": ["advanced", "Configurações avançadas", "Parâmetros de reconhecimento e administração."]
+  };
+  const panels = dashboard.querySelectorAll("[data-admin-view]");
+  const navLinks = dashboard.querySelectorAll("[data-view-link]");
+  function renderView() {
+    const requested = window.location.hash.slice(1);
+    const key = Object.prototype.hasOwnProperty.call(pages, requested) ? requested : "visao-geral";
+    const [view, title, subtitle] = pages[key];
+    dashboard.dataset.view = view;
+    dashboard.querySelector("#dashboard-title").textContent = title;
+    dashboard.querySelector("#dashboard-subtitle").textContent = subtitle;
+    dashboard.querySelector("[data-overview]").hidden = view !== "overview";
+    panels.forEach(panel => { panel.hidden = !panel.dataset.adminView.split(" ").includes(view); });
+    navLinks.forEach(link => {
+      const active = link.getAttribute("href") === "#" + key;
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    const section = document.getElementById(key);
+    const details = section && section.querySelector("details.advanced-section");
+    if (details) details.open = true;
+    if (key !== "visao-geral" && section && !section.hidden) section.scrollIntoView({block: "start"});
+    else window.scrollTo(0, 0);
   }
+  window.addEventListener("hashchange", renderView);
+  renderView();
 }
-window.addEventListener("hashchange", revealSection);
-revealSection();
