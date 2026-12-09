@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Leia todo o bloco antes do git pull, que pode substituir este arquivo.
+{
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 if [[ $EUID -eq 0 ]]; then
@@ -40,3 +43,5 @@ fi
 .venv/bin/python -m unittest discover -s tests -v
 echo "Atualização concluída. Os dados e a senha não foram redefinidos."
 echo "Para executar novamente: bash iniciar.sh"
+
+}
