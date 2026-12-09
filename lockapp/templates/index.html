@@ -207,6 +207,13 @@
       <section class="card system-card" id="funcionamento">
         <h2>Funcionamento</h2>
         <p>Relé: <strong>{{ "Simulação (sem acionamento)" if snapshot.relay_mode == "mock" else "GPIO real" }}</strong></p>
+        {% if snapshot.relay_mode == "mock" %}
+        <div id="relay-simulation">
+          <p class="muted">Teste visual independente do reconhecimento facial. Não envia comandos ao Arduino nem altera os GPIOs.</p>
+          <p class="message" id="relay-simulation-status" role="status" aria-live="polite">Estado simulado: desligado.</p>
+          <button type="button" id="relay-simulation-button" disabled>Testar relé (simulação)</button>
+        </div>
+        {% endif %}
         <p class="muted">O acionamento físico exige configuração local do serviço. Sem câmera ou modelos, a fechadura não libera acesso.</p>
       </section>
       <section class="card diagnostics-card" id="diagnosticos" data-diagnostics-url="{{ url_for('diagnostics') }}">

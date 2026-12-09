@@ -343,6 +343,19 @@ class WebTests(unittest.TestCase):
             probe.assert_called_once_with()
             self.assertIn(b"Arduino respondeu OK.", response.data)
 
+    def test_relay_visual_simulation_only_on_mock_admin_panel(self):
+        self.assertNotIn(b'relay-simulation-button', self.client.get("/").data)
+        self.assertEqual(self.client.get("/settings").status_code, 302)
+        with self.client.session_transaction() as sess:
+            sess["admin"] = True
+        page = self.client.get("/settings").data
+        self.assertIn(b'id="relay-simulation-button"', page)
+        self.assertIn(b'id="relay-simulation-status"', page)
+        self.assertEqual(self.vision.relay.until, 0)
+        snapshot = dict(self.vision.snapshot(), relay_mode="gpio")
+        with patch.object(self.vision, "snapshot", return_value=snapshot):
+            self.assertNotIn(b'id="relay-simulation-button"', self.client.get("/settings").data)
+
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")
         with self.client.session_transaction() as sess:

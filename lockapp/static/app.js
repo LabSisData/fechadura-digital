@@ -112,3 +112,19 @@ if (cameraRestartForm) {
     });
   }
 }
+
+// Demonstração visual isolada: não envia requisições ou comandos de hardware.
+const relaySimulationButton = document.getElementById("relay-simulation-button");
+const relaySimulationStatus = document.getElementById("relay-simulation-status");
+if (relaySimulationButton && relaySimulationStatus) {
+  relaySimulationButton.disabled = false;
+  relaySimulationButton.addEventListener("click", function () {
+    if (relaySimulationButton.disabled) return;
+    relaySimulationButton.disabled = true;
+    relaySimulationStatus.textContent = "Estado simulado: ligado.";
+    window.setTimeout(function () {
+      relaySimulationStatus.textContent = "Estado simulado: desligado. Teste visual concluído.";
+      relaySimulationButton.disabled = false;
+    }, 1500);
+  });
+}
