@@ -179,7 +179,7 @@ def create_app(store, vision):
         else:
             try:
                 vision.arm_face_bench()
-                flash("Demonstração autorizada por 60 segundos, para um único reconhecimento.")
+                return redirect(url_for("home"))
             except ValueError as exc:
                 flash(str(exc))
         return redirect(url_for("settings", _anchor="funcionamento"))

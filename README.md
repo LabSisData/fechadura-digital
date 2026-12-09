@@ -50,7 +50,7 @@ O botão **Configurações → Funcionamento → Testar relé físico (bancada)*
 
 ### Demonstração facial de bancada supervisionada
 
-Com o modo mock, firmware de bancada já validado e os contatos do módulo livres de qualquer carga, o painel administrativo permite autorizar uma demonstração de reconhecimento por até 60 segundos. Uma única identificação autorizada pode solicitar o pulso de bancada fixo de 0,5 segundo. O resultado fica no painel e no histórico. Se um rosto já foi reconhecido, é preciso aguardar a liberação da trava de repetição e do intervalo de reconhecimento existentes. A autorização não persiste e não configura controle físico de acesso. Não conectar fechadura real.
+Com o modo mock, firmware de bancada já validado e os contatos do módulo livres de qualquer carga, o painel administrativo permite autorizar uma demonstração de reconhecimento por até 60 segundos. Após autorizar, o painel retorna automaticamente à câmera, que exibe o estado da demonstração na sessão administrativa. Uma única identificação autorizada pode solicitar o pulso de bancada fixo de 0,5 segundo. O resultado fica no painel e no histórico. Se um rosto já foi reconhecido, é preciso aguardar a liberação da trava de repetição e do intervalo de reconhecimento existentes. A autorização não persiste e não configura controle físico de acesso. Não conectar fechadura real.
 
 ## 3. Atualizar o sistema
 

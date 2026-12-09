@@ -22,7 +22,10 @@ if (statusEl || enrollEl || faceBenchEl) {
       if (!response.ok) throw new Error("Falha de status");
       const state = await response.json();
       if (statusEl && statusEl.textContent !== state.status) statusEl.textContent = state.status;
-      if (faceBenchEl && typeof state.face_bench_status === "string") faceBenchEl.textContent = state.face_bench_status;
+      if (faceBenchEl && typeof state.face_bench_status === "string") {
+        const benchText = "Bancada: " + state.face_bench_status;
+        if (faceBenchEl.textContent !== benchText) faceBenchEl.textContent = benchText;
+      }
       if (enrollEl) {
         const text = state.enrollment !== null
           ? "Cadastrando: " + state.enrollment + "/5 amostras"
@@ -31,6 +34,7 @@ if (statusEl || enrollEl || faceBenchEl) {
       }
     } catch (error) {
       if (statusEl) statusEl.textContent = "Sem comunicação com o sistema";
+      if (faceBenchEl) faceBenchEl.textContent = "Bancada: estado indisponível.";
       if (enrollEl) enrollEl.textContent = "Não foi possível consultar o cadastro.";
     } finally {
       window.clearTimeout(timeout);

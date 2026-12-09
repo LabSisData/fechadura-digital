@@ -425,7 +425,10 @@ class WebTests(unittest.TestCase):
             self.assertEqual(self.client.post("/diagnostics/face-bench", data={"isolated": "1"}).status_code, 403)
             self.client.post("/diagnostics/face-bench", data={"_csrf": token})
             arm.assert_not_called()
-            self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
+            result = self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
+            self.assertEqual(result.status_code, 302)
+            self.assertEqual(result.headers["Location"], "/")
+            self.assertIn(b'id="face-bench-status"', self.client.get("/").data)
             arm.assert_called_once_with()
 
     def test_logout_revokes_access_to_private_panels(self):

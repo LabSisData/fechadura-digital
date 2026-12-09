@@ -24,6 +24,9 @@
       </div>
       </div>
       <div class="camera-footer">Posicione-se de frente para a câmera, uma pessoa por vez.</div>
+      {% if session.get("admin") %}
+      <p class="message" id="face-bench-status" role="status" aria-live="polite">Consultando demonstração de bancada…</p>
+      {% endif %}
     </div>
   </main>
 {% elif page == "login" %}
