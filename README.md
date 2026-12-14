@@ -165,3 +165,7 @@ Em Configurações → Novo cadastro, informe o nome, confirme o consentimento e
 ### Diagnóstico serial de bancada no painel
 
 O reconhecimento facial permanece em simulação. Para verificar a comunicação USB com o Arduino Uno, mantenha a bancada isolada e o atuador desconectado. Configure a porta serial que você identificou no equipamento por meio da variável `LOCK_SERIAL_DIAGNOSTIC_PORT` e inicie no modo padrão simulado. Em Configurações → Modo de operação, confirme a condição da bancada e selecione Testar comunicação serial. O resultado indica apenas a resposta TESTE/OK naquele instante; não representa autorização de abertura nem conexão contínua. O diagnóstico não envia comandos de atuação. A comunicação deve ser validada novamente no Orange Pi.
+
+### Fluxo de reconhecimento simulado e diagnóstico USB
+
+Opcionalmente, em bancada isolada e com o atuador desconectado, defina `LOCK_SERIAL_BENCH=1` junto com `LOCK_SERIAL_DIAGNOSTIC_PORT` e mantenha `LOCK_RELAY_MODE=mock`. Após uma liberação simulada válida, o serviço verifica apenas TESTE/OK em segundo plano e registra um evento separado no Histórico. O diagnóstico não interfere na decisão facial e não aciona o relé. Sem a variável de opção, a simulação funciona como antes. Não representa homologação física.
