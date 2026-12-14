@@ -9,14 +9,13 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
 from .diagnostics import SystemMetrics
-from .serial_diagnostics import test_arduino_connection, test_bench_relay
 
 ATTEMPTS = deque()
 
 AUDIT_LABELS = {
     "access_granted": "Comando de liberação registrado",
     "access_simulated": "Liberação simulada",
-    "face_bench_ok": "Demonstração facial de bancada confirmada pelo Arduino",
+    "face_bench_ok": "Demonstração de bancada (registro histórico)",
     "face_bench_failed": "Falha na demonstração facial de bancada",
     "admin_login": "Login administrativo",
     "login_failed": "Falha no login administrativo",
@@ -125,7 +124,6 @@ def create_app(store, vision):
     @app.post("/logout")
     @admin_only
     def logout():
-        vision.cancel_face_bench()
         vision.cancel_enroll()
         session.clear()
         return redirect(url_for("home"))
@@ -153,49 +151,6 @@ def create_app(store, vision):
     def diagnostics():
         return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot()})
 
-    @app.post("/diagnostics/arduino")
-    @admin_only
-    def arduino_diagnostics():
-        if vision.relay.mode != "mock":
-            flash("Diagnóstico disponível somente em simulação.")
-        elif request.form.get("disconnected") != "1":
-            flash("Confirme que o relé e quaisquer cargas estão desconectados do Arduino.")
-        else:
-            _, message = test_arduino_connection()
-            flash(message)
-        return redirect(url_for("settings"))
-
-    @app.post("/diagnostics/relay-bench")
-    @admin_only
-    def relay_bench_diagnostics():
-        if vision.relay.mode != "mock":
-            flash("Teste de bancada disponível somente em simulação.")
-        elif request.form.get("isolated") != "1":
-            flash("Confirme a bancada isolada, sem cargas nos contatos do relé.")
-        else:
-            _, message = test_bench_relay()
-            flash(message)
-        return redirect(url_for("settings"))
-
-    @app.post("/diagnostics/face-bench")
-    @admin_only
-    def face_bench():
-        if request.form.get("isolated") != "1":
-            flash("Confirme a bancada isolada e supervisionada.")
-        else:
-            try:
-                vision.arm_face_bench()
-                return redirect(url_for("home"))
-            except ValueError as exc:
-                flash(str(exc))
-        return redirect(url_for("settings", _anchor="funcionamento"))
-
-    @app.post("/diagnostics/face-bench/cancel")
-    @admin_only
-    def cancel_face_bench():
-        vision.cancel_face_bench()
-        return redirect(url_for("settings", _anchor="funcionamento"))
-
     @app.post("/change-password")
     @admin_only
     def change_password():
@@ -209,7 +164,6 @@ def create_app(store, vision):
         else:
             try:
                 store.set_password(new)
-                vision.cancel_face_bench()
                 session.clear()
                 flash("Senha alterada. Faça login novamente.")
                 return redirect(url_for("login"))
@@ -254,7 +208,6 @@ def create_app(store, vision):
     @app.post("/restart-camera")
     @admin_only
     def restart_camera():
-        vision.cancel_face_bench()
         vision.restart.set()
         flash("Reinício de câmera solicitado.")
         return redirect(url_for("settings"))

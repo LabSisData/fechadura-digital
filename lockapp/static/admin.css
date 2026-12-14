@@ -54,7 +54,7 @@ body[data-page="settings"] [hidden] { display: none !important; }
 .admin-grid .card .section-kicker { margin: 0 0 5px; }
 .admin-layout[data-view="overview"] #funcionamento, .admin-layout[data-view="overview"] #pessoas { grid-row: auto; grid-column: auto; order: 0; }
 .admin-layout[data-view="people"] #pessoas, .admin-layout[data-view="people"] #cadastro,
-.admin-layout[data-view="relay"] #funcionamento, .admin-layout[data-view="relay"] #arduino { grid-row: auto; grid-column: auto; order: 0; }
+.admin-layout[data-view="relay"] #funcionamento { grid-row: auto; grid-column: auto; order: 0; }
 .admin-layout[data-view="relay"] #funcionamento { order: -1; }
 .admin-layout[data-view="camera"] #camera, .admin-layout[data-view="history"] #historico { grid-column: 1 / -1; max-width: none; }
 .admin-layout[data-view="camera"] #camera .preview { max-height: 400px; background: #061530; border-radius: 8px; }

@@ -9,8 +9,7 @@ document.querySelectorAll("time[data-timestamp]").forEach(function(el) {
 });
 const statusEl = document.getElementById("live-status");
 const enrollEl = document.getElementById("enroll-status");
-const faceBenchEl = document.getElementById("face-bench-status");
-if (statusEl || enrollEl || faceBenchEl) {
+if (statusEl || enrollEl) {
   let busy = false;
   async function refreshStatus() {
     if (busy || document.hidden) return;
@@ -25,11 +24,6 @@ if (statusEl || enrollEl || faceBenchEl) {
         const kiosk = document.body.dataset.page === "home";
         const nextText = kiosk ? state.status.toLocaleUpperCase("pt-BR") : state.status;
         if (statusEl.textContent !== nextText) statusEl.textContent = nextText;
-      }
-      if (faceBenchEl && typeof state.face_bench_status === "string") {
-        const message = "Bancada: " + state.face_bench_status;
-        const benchText = document.body.dataset.page === "home" ? message.toLocaleUpperCase("pt-BR") : message;
-        if (faceBenchEl.textContent !== benchText) faceBenchEl.textContent = benchText;
       }
       if (enrollEl) {
         const active = state.enrollment_state === "active";
@@ -46,7 +40,6 @@ if (statusEl || enrollEl || faceBenchEl) {
       }
     } catch (error) {
       if (statusEl) statusEl.textContent = document.body.dataset.page === "home" ? "SEM COMUNICAÇÃO COM O SISTEMA" : "Sem comunicação com o sistema";
-      if (faceBenchEl) faceBenchEl.textContent = "Bancada: estado indisponível.";
       if (enrollEl) enrollEl.textContent = "Não foi possível consultar o cadastro.";
     } finally {
       window.clearTimeout(timeout);
@@ -139,8 +132,7 @@ if (dashboard) {
     "pessoas": ["people", "Pessoas"],
     "cadastro": ["enrollment", "Novo cadastro"],
     "camera": ["camera", "Câmera"],
-    "funcionamento": ["relay", "Relé e Arduino"],
-    "arduino": ["relay", "Relé e Arduino"],
+    "funcionamento": ["relay", "Modo de operação"],
     "historico": ["history", "Histórico"],
     "acesso": ["advanced", "Configurações avançadas"],
     "seguranca": ["advanced", "Configurações avançadas"],

@@ -18,7 +18,7 @@ GPIO direto continua opcional: o serviço inicia em mock. O modo físico exige
 homologação elétrica e configuração explícita de chip, linha, nome e polaridade,
 além do indicador de validação. Não conecte uma fechadura real antes da
 aprovação técnica, da saída de emergência independente e dos testes na placa.
-O Arduino é apenas diagnóstico/demonstração de bancada opcional.
+O controle usa exclusivamente o GPIO direto do Orange Pi.
 
 Proveniência: FaceAI `8d105123b2a896dfec0674dd7c1cf70cd8ae3bf3` (módulos anti_spoof, frame_variation e decision).
 O banco existente não é alterado por esta integração. Perfis do FaceAI não são
@@ -57,20 +57,16 @@ Para verificar a câmera, se necessário:
 v4l2-ctl --list-devices
 ```
 
-### Diagnóstico USB do Arduino (opcional)
+### Modo de operação
 
-Em modo de simulação, com o Arduino usando o firmware de diagnóstico TESTE/OK e sem relé ou cargas conectados, acesse **Configurações → Arduino (USB)**. Confirme a condição de bancada e clique em **Testar comunicação com Arduino**. O teste usa /dev/ttyUSB0 a 9600 baud; feche outros programas que utilizem a porta serial. A mensagem do resultado aparece no topo do painel. O diagnóstico não altera o modo de relé e não implementa acionamento físico.
+Em **Configurações → Modo de operação**, consulte o estado efetivo. A troca é feita fora da interface para evitar mudanças físicas acidentais.
 
+- **Simulação:** padrão; nenhuma saída física.
+- **Produção (GPIO):** exige homologação e configuração explícita das variáveis de ambiente documentadas em `config/gpio.env.example`.
 
-### Teste físico isolado do relé (bancada supervisionada)
+O arquivo de exemplo não habilita produção. Após homologação, configure as variáveis em um ambiente de execução confiável, usando os valores reais conferidos no equipamento, e reinicie. Para execução manual, `iniciar.sh` respeita o ambiente. Para systemd, configure um arquivo de ambiente protegido por meio de um drop-in administrativo. Instale a dependência GPIO apenas se necessária, com `.venv/bin/python -m pip install -r requirements-gpio.txt`. Não use valores de pinagem presumidos.
 
-O painel mostra os controles de bancada em **Configurações → Relé / Arduino USB**. A câmera preenche a tela, com texto em maiúsculas; ajustes técnicos ficam recolhidos. O botão de simulação visual foi removido, mas o modo mock continua sendo a configuração segura de inicialização.
-
-O botão **Configurações → Relé / Arduino USB → Testar relé físico (bancada)** solicita exclusivamente um pulso fixo de 0,5 segundo pelo Arduino USB, com autenticação administrativa e confirmação de bancada isolada. Não está ligado ao reconhecimento facial nem ao controle de acesso. Os contatos de saída devem permanecer totalmente desconectados. O firmware dedicado está em `arduino/relay_bench/relay_bench.ino`; o professor deve confirmar a polaridade do módulo e configurar a constante de compilação antes de gravar. A confirmação serial indica que o firmware terminou o comando, não que o contato físico comutou. A validação elétrica e física permanece pendente.
-
-### Demonstração facial de bancada supervisionada
-
-Com o modo mock, firmware de bancada já validado e os contatos do módulo livres de qualquer carga, o painel administrativo permite autorizar uma demonstração de reconhecimento por até 60 segundos. Após autorizar, o painel retorna automaticamente à câmera, que exibe o estado da demonstração na sessão administrativa. Uma única identificação autorizada pode solicitar o pulso de bancada fixo de 0,5 segundo. O resultado fica no painel e no histórico. Se um rosto já foi reconhecido, é preciso aguardar a liberação da trava de repetição e do intervalo de reconhecimento existentes. A autorização não persiste e não configura controle físico de acesso. Não conectar fechadura real.
+Para voltar à simulação na execução manual: `LOCK_RELAY_MODE=mock bash iniciar.sh`. Para systemd, restaure a variável de modo a mock e reinicie o serviço. Nenhuma alteração no banco é necessária.
 
 ## 3. Atualizar o sistema
 
@@ -101,7 +97,7 @@ sudo systemctl enable --now fechadura-digital.service
 sudo systemctl status fechadura-digital.service
 ```
 
-O serviço fornecido mantém o relé em modo simulado e é habilitado para o alvo gráfico. Em uma instalação com desktop, confira o estado após reiniciar o equipamento.
+O serviço fornecido mantém o relé em modo simulado e inicia no alvo multi-user. Em uma instalação com desktop, confira o estado após reiniciar o equipamento.
 
 Para consultar os registros:
 

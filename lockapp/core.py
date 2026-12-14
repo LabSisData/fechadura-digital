@@ -21,7 +21,6 @@ from .diagnostics import FrameMetrics
 from .anti_spoof import AntiSpoofEngine
 from .decision import State
 from .evidence import Evidence
-from .serial_diagnostics import test_bench_relay
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -328,9 +327,6 @@ class Vision:
         self.evidence = Evidence()
         self.antispoof = None
         self._last_unlock = -1e12
-        self._face_bench_deadline = 0.0
-        self._face_bench_running = False
-        self._face_bench_status = "Desativado."
         self.refresh()
 
     def refresh(self):
@@ -358,11 +354,10 @@ class Vision:
         with self.mu:
             if self.enroll is not None:
                 raise ValueError("Já existe um cadastro em andamento")
-            if self.stop.is_set() or self._face_bench_running:
+            if self.stop.is_set():
                 raise ValueError("Cadastro indisponível durante a operação atual.")
             if any(p["name"].casefold() == name.casefold() for p in self.store.list_people()):
                 raise ValueError("Nome já cadastrado")
-            self.cancel_face_bench()
             self.evidence.invalidate()
             self.relay.off()
             self.enroll = {"name": name, "samples": [], "next": 0.0,
@@ -389,40 +384,16 @@ class Vision:
         if self.enroll is not None:
             self.enroll_result = message
 
-    def arm_face_bench(self):
-        """Autoriza uma única demonstração isolada, sem mudar o modo do relé."""
-        with self.mu:
-            if self.relay.mode != "mock" or self.stop.is_set() or self.restart.is_set():
-                raise ValueError("Demonstração indisponível.")
-            if self.enroll is not None or self._face_bench_running:
-                raise ValueError("Aguarde o término da operação em andamento.")
-            self._face_bench_deadline = time.monotonic() + 60
-            self._face_bench_status = "Aguardando um reconhecimento autorizado (60 s)."
-            self.evidence.invalidate()
-
-    def cancel_face_bench(self):
-        with self.mu:
-            if self._face_bench_deadline:
-                self._face_bench_deadline = 0.0
-                self._face_bench_status = "Demonstração cancelada."
-
-    def _expire_face_bench(self, now):
-        if self._face_bench_deadline and now >= self._face_bench_deadline:
-            self._face_bench_deadline = 0.0
-            self._face_bench_status = "Tempo da demonstração esgotado."
-
     def snapshot(self):
         with self.mu:
             now = time.monotonic()
-            self._expire_face_bench(now)
             self._enroll_timeout(now)
             progress = (len(self.enroll["samples"]) if self.enroll else None)
             return {"status": self.status, "enrollment": progress,
                     "enrollment_result": self.enroll_result, "relay_mode": self.relay.mode,
                     "enrollment_state": self.enroll_state,
                     "enrollment_total": ENROLL_SAMPLES,
-                    "enrollment_seconds": max(0, int(self.enroll["deadline"] - now + .99)) if self.enroll else 0,
-                    "face_bench_status": self._face_bench_status}
+                    "enrollment_seconds": max(0, int(self.enroll["deadline"] - now + .99)) if self.enroll else 0}
 
     def frame(self):
         with self.mu:
@@ -460,7 +431,6 @@ class Vision:
                         self.evidence.invalidate()
                     previous_access = dict(settings["access"])
                 if self.restart.is_set():
-                    self.cancel_face_bench()
                     self.restart.clear()
                     self.metrics.reset("reconnecting")
                     if cap:
@@ -491,7 +461,6 @@ class Vision:
                     cap.set(cv2.CAP_PROP_FPS, cc["fps"])
                 ok, frame = cap.read()
                 if not ok:
-                    self.cancel_face_bench()
                     self.metrics.reset("reconnecting")
                     cap.release()
                     cap = None
@@ -601,7 +570,6 @@ class Vision:
                 if self.enroll:
                     self._finish_enroll("error", "Falha na câmera. Reinicie o sistema e tente novamente.")
         finally:
-            self.cancel_face_bench()
             with self.mu:
                 self.evidence.invalidate()
                 self.jpeg = None
@@ -645,9 +613,7 @@ class Vision:
                     self._finish_enroll("error", "Falha no cadastro: " + str(exc))
 
     def _recognize(self, vector, now, access, frame=None, face=None):
-        bench_requested = False
         with self.mu:
-            self._expire_face_bench(now)
             # Only the best two scores are needed for the existing ambiguity check.
             scored = heapq.nlargest(
                 2, ((float(np.dot(vector, v)), ident, name)
@@ -688,29 +654,7 @@ class Vision:
                 self._last_unlock = now
                 self.status = ("Identidade autorizada (simulação): " if self.relay.mode == "mock"
                                else "Acesso permitido: ") + name
-                if (self._face_bench_deadline and self.relay.mode == "mock"
-                        and not self.stop.is_set() and not self.restart.is_set()):
-                    self._face_bench_deadline = 0.0
-                    self._face_bench_running = True
-                    self._face_bench_status = "Teste de bancada em andamento."
-                    bench_requested = True
-        if bench_requested:
-            # Fora do lock de visão: painel continua responsivo durante a USB.
-            # Uma única tentativa, sem repetição automática; firmware limita o pulso.
-            ok = False
-            message = "Falha interna no teste de bancada."
-            try:
-                ok, message = test_bench_relay()
-            except Exception:
-                LOG.exception("Falha no teste facial de bancada")
-            finally:
-                with self.mu:
-                    self._face_bench_running = False
-                    self._face_bench_status = message
-                self.store.audit("face_bench_ok" if ok else "face_bench_failed")
-
     def shutdown(self):
-        self.cancel_face_bench()
         self.stop.set()
         if self.thread:
             self.thread.join(timeout=5)
