@@ -420,12 +420,18 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/settings").data
         self.assertIn(b"Modo de opera", page)
         self.assertIn(b"Modo atual: Simula", page)
-        self.assertNotIn(b"Arduino", page)
+        self.assertIn(b"Arduino Uno", page)
+        self.assertIn(b'action="/serial-diagnostic"', page)
+        self.assertIn(b'name="isolated"', page)
         for route in ("/diagnostics/arduino", "/diagnostics/relay-bench", "/diagnostics/face-bench"):
             self.assertEqual(self.client.post(route, data={"_csrf": token}).status_code, 404)
         self.assertEqual(self.vision.relay.until, 0)
         with patch.object(self.vision, "snapshot", return_value=dict(self.vision.snapshot(), relay_mode="gpio")):
-            self.assertIn(b"Produ", self.client.get("/settings").data)
+            gpio_page = self.client.get("/settings").data
+            self.assertIn(b"Produ", gpio_page)
+            self.assertNotIn(b'action="/serial-diagnostic"', gpio_page)
+            self.assertEqual(self.client.post("/serial-diagnostic", data={
+                "_csrf": token, "isolated": "1"}).status_code, 403)
 
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")

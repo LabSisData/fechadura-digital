@@ -161,3 +161,7 @@ A instalação elétrica e a liberação para uso real devem ser conduzidas pelo
 ### Cadastro facial guiado
 
 Em Configurações → Novo cadastro, informe o nome, confirme o consentimento e inicie a captura. A prévia, o progresso e as orientações aparecem na mesma tela. São cinco amostras em até 90 segundos; o cadastro pode ser cancelado sem gravar amostras parciais. O reconhecimento de acesso fica pausado durante o cadastro. A vivacidade permanece obrigatória e usa a imagem original, sem reduzir a resolução para a análise anti-spoof. Validação no Orange Pi ainda necessária.
+
+### Diagnóstico serial de bancada no painel
+
+O reconhecimento facial permanece em simulação. Para verificar a comunicação USB com o Arduino Uno, mantenha a bancada isolada e o atuador desconectado. Configure a porta serial que você identificou no equipamento por meio da variável `LOCK_SERIAL_DIAGNOSTIC_PORT` e inicie no modo padrão simulado. Em Configurações → Modo de operação, confirme a condição da bancada e selecione Testar comunicação serial. O resultado indica apenas a resposta TESTE/OK naquele instante; não representa autorização de abertura nem conexão contínua. O diagnóstico não envia comandos de atuação. A comunicação deve ser validada novamente no Orange Pi.

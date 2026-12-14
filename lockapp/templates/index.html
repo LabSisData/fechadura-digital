@@ -214,6 +214,13 @@
         <div class="message" role="status"><strong>Modo atual: {{ "Simulação" if snapshot.relay_mode == "mock" else "Produção (GPIO)" }}</strong></div>
         {% if snapshot.relay_mode == "mock" %}
         <p>O reconhecimento está ativo, mas nenhuma saída física é acionada.</p>
+        <h3>Comunicação com Arduino Uno</h3>
+        <p class="muted">Diagnóstico independente do reconhecimento facial. Envia somente TESTE e verifica OK; não confirma abertura nem mantém estado contínuo da conexão.</p>
+        <form method="post" action="{{ url_for('serial_diagnostic') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <label class="check"><input type="checkbox" name="isolated" value="1" required> Bancada isolada, sem atuador conectado.</label>
+          <button type="submit" class="secondary-button">Testar comunicação serial</button>
+        </form>
         {% else %}
         <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
         {% endif %}

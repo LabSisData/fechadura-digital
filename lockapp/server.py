@@ -2,6 +2,8 @@
 from collections import deque
 from datetime import timedelta
 import secrets
+import os
+import threading
 import time
 from functools import wraps
 
@@ -9,6 +11,7 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
 from .diagnostics import SystemMetrics
+from scripts.diagnostico_serial import check
 
 ATTEMPTS = deque()
 
@@ -31,6 +34,7 @@ AUDIT_LABELS = {
 def create_app(store, vision):
     app = Flask(__name__)
     system_metrics = SystemMetrics()
+    serial_test_lock = threading.Lock()
     app.secret_key = store.session_key
     app.config.update(
         MAX_CONTENT_LENGTH=8192, SESSION_COOKIE_HTTPONLY=True,
@@ -145,6 +149,32 @@ def create_app(store, vision):
                                history=history, audit_labels=AUDIT_LABELS,
                                audit_event=event, audit_hours=hours,
                                snapshot=vision.snapshot())
+
+    @app.post("/serial-diagnostic")
+    @admin_only
+    def serial_diagnostic():
+        if vision.snapshot()["relay_mode"] != "mock":
+            abort(403)
+        port = os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "")
+        if not port.startswith(("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
+            flash("Configure LOCK_SERIAL_DIAGNOSTIC_PORT antes do teste.")
+        elif request.form.get("isolated") != "1":
+            flash("Confirme a bancada isolada, sem atuador conectado.")
+        elif not serial_test_lock.acquire(blocking=False):
+            flash("Já existe um diagnóstico serial em andamento.")
+        else:
+            try:
+                import serial
+                ok = check(port, serial.Serial)
+                flash("Arduino: comunicação confirmada (OK)." if ok else
+                      "Arduino: resposta ausente ou inesperada.")
+            except ImportError:
+                flash("Dependência pyserial indisponível.")
+            except OSError:
+                flash("Arduino: comunicação indisponível. Confira a conexão e as permissões.")
+            finally:
+                serial_test_lock.release()
+        return redirect(url_for("settings", _anchor="funcionamento"))
 
     @app.get("/api/diagnostics")
     @admin_only
