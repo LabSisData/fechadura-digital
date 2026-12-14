@@ -9,9 +9,9 @@ LOG = logging.getLogger(__name__)
 SERIAL_TEST_LOCK = threading.Lock()
 
 
-def submit_simulated_probe(store):
+def submit_simulated_probe(store, enabled=False):
     """Opcional; não bloqueia captura nem decide autorização."""
-    if os.getenv("LOCK_SERIAL_BENCH") != "1":
+    if not enabled and os.getenv("LOCK_SERIAL_BENCH") != "1":
         return
     port = os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "")
     if not port.startswith(("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
