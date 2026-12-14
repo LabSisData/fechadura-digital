@@ -45,6 +45,10 @@ def main():
     if args.command == "run" and not store.has_password:
         parser.error("Cadastre primeiro uma senha: python -m lockapp setup")
 
+    if mode == "arduino" and not os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "").startswith(
+            ("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
+        parser.error("Modo Arduino simulado exige porta de diagnóstico explícita.")
+
     if mode == "gpio":
         if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not all(os.getenv(k) for k in (
                 "LOCK_GPIO_CHIP", "LOCK_GPIO_OFFSET", "LOCK_GPIO_NAME", "LOCK_GPIO_ACTIVE_LOW")):

@@ -250,7 +250,7 @@ class Relay:
         self._timer = None
         self.offset = int(offset)
         self.mode = mode
-        if mode == "mock":
+        if mode in ("mock", "arduino"):
             LOG.warning("RELÉ EM SIMULAÇÃO: nenhuma saída física será acionada")
         elif mode == "gpio":
             import gpiod
@@ -269,7 +269,7 @@ class Relay:
                     direction=Direction.OUTPUT, active_low=active_low,
                     output_value=Value.INACTIVE)})
         else:
-            raise ValueError("LOCK_RELAY_MODE deve ser mock ou gpio")
+            raise ValueError("LOCK_RELAY_MODE deve ser mock, arduino ou gpio")
 
     def pulse(self, seconds):
         with self.lock:
@@ -653,9 +653,11 @@ class Vision:
                     self.store.audit(
                         "access_granted" if self.relay.mode == "gpio" else "access_simulated", ident)
                 self._last_unlock = now
-                if self.relay.mode == "mock":
+                if self.relay.mode == "arduino":
+                    submit_simulated_probe(self.store, enabled=True)
+                elif self.relay.mode == "mock":
                     submit_simulated_probe(self.store)
-                self.status = ("Identidade autorizada (simulação): " if self.relay.mode == "mock"
+                self.status = ("Identidade autorizada (simulação): " if self.relay.mode != "gpio"
                                else "Acesso permitido: ") + name
     def shutdown(self):
         self.stop.set()
