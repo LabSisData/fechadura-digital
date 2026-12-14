@@ -132,6 +132,22 @@ class VisionTests(unittest.TestCase):
             self._sample(vector(), 4)
             probe.assert_called_once()
 
+    def test_arduino_mode_only_simulates_and_submits_probe(self):
+        self.relay.close()
+        self.relay = Relay("arduino")
+        self.vision = Vision(self.store, self.relay, self.temp.name)
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        self._clear(1)
+        with patch("lockapp.core.submit_simulated_probe") as probe:
+            for now in (3, 3.2, 3.4, 3.6, 3.8):
+                self._sample(vector(), now)
+            probe.assert_called_once_with(self.store, enabled=True)
+        self.assertIsNone(self.relay.request)
+        self.assertIn("simulação", self.vision.snapshot()["status"])
+        self.assertEqual(len(self.store.audit_page("access_simulated")["rows"]), 1)
+        self.assertEqual(len(self.store.audit_page("access_granted")["rows"]), 0)
+
     def test_spoof_and_missing_evidence_block(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
