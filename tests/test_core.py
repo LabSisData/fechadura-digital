@@ -88,48 +88,85 @@ class VisionTests(unittest.TestCase):
         self.store.db.close()
         self.temp.cleanup()
 
+    def _sample(self, vec, now, state="live"):
+        self.sample_time = now
+        self.vision.evidence.clock = lambda: self.sample_time
+        self.vision.antispoof = types.SimpleNamespace(
+            analyze=lambda frame, face: dict(state=state, score=.98))
+        frame = np.random.default_rng(int(now * 1000)).integers(
+            0, 256, (240, 320, 3), dtype=np.uint8)
+        self.vision._recognize(vec, now, self.store.settings()["access"],
+                               frame, np.array([100, 70, 100, 100]))
+
+    def _clear(self, start):
+        self.vision.evidence.clock = lambda: self.sample_time
+        for offset in (0, .8, 1.6):
+            self.sample_time = start + offset
+            self.vision.evidence.empty(self.sample_time)
+
     def test_confirm_frames_and_refractory_latch(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
-        cfg = self.store.settings()["access"]
-        for i in range(cfg["confirm_frames"] - 1):
-            self.vision._recognize(vector(), float(i + 1), cfg)
+        self._sample(vector(), 1)
         self.assertEqual(self.relay.until, 0)
-        self.vision._recognize(vector(), 10, cfg)
+        self._clear(1.2)
+        for now in (3, 3.2, 3.4, 3.6):
+            self._sample(vector(), now)
+        self.assertEqual(self.relay.until, 0)
+        self._sample(vector(), 3.8)
         self.assertGreater(self.relay.until, 0)
         previous = self.vision._last_unlock
-        self.vision._recognize(vector(), 40, cfg)
+        self._sample(vector(), 4)
         self.assertEqual(self.vision._last_unlock, previous)
 
     def test_face_bench_is_single_use_and_requires_arming(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
-        cfg = self.store.settings()["access"]
         now = time.monotonic()
         with patch("lockapp.core.test_bench_relay", return_value=(True, "Pulso confirmado.")) as pulse:
             self.vision.arm_face_bench()
-            for _ in range(cfg["confirm_frames"]):
-                self.vision._recognize(vector(1), now, cfg)
+            self._clear(now)
+            for i in range(5):
+                self._sample(vector(1), now + 1.8 + .2*i)
             pulse.assert_not_called()
-            for _ in range(cfg["confirm_frames"]):
-                self.vision._recognize(vector(), now, cfg)
+            for i in range(5):
+                self._sample(vector(), now + 2.8 + .2*i)
             pulse.assert_called_once_with()
             self.assertEqual(self.vision.snapshot()["face_bench_status"], "Pulso confirmado.")
-            self.vision._latched = False
-            self.vision._recognize(vector(), now + cfg["cooldown_seconds"] + 1, cfg)
+            self._sample(vector(), now + 4)
             pulse.assert_called_once_with()
 
     def test_face_bench_expires_without_pulse(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
-        cfg = self.store.settings()["access"]
         self.vision.arm_face_bench()
         with patch("lockapp.core.test_bench_relay") as pulse:
             now = time.monotonic() + 61
-            for _ in range(cfg["confirm_frames"]):
-                self.vision._recognize(vector(), now, cfg)
+            self._clear(now)
+            for i in range(5):
+                self._sample(vector(), now + 1.8 + .2*i)
             pulse.assert_not_called()
             self.assertIn("esgotado", self.vision.snapshot()["face_bench_status"])
+
+    def test_spoof_and_missing_evidence_block(self):
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        self._clear(1)
+        for i in range(6):
+            self._sample(vector(), 3 + .2*i, "spoof")
+        self.assertEqual(self.relay.until, 0)
+        self.vision._recognize(vector(), 5, self.store.settings()["access"])
+        self.assertEqual(self.relay.until, 0)
+
+    def test_revocation_during_confirmation_blocks(self):
+        ident = self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        self._clear(1)
+        for i in range(4):
+            self._sample(vector(), 3 + .2*i)
+        self.store.set_enabled(ident, False)
+        self._sample(vector(), 3.8)
+        self.assertEqual(self.relay.until, 0)
 
     def test_preview_encoding_is_rate_limited(self):
         frame = np.zeros((240, 320, 3), dtype=np.uint8)

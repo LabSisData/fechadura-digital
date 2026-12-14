@@ -45,7 +45,13 @@ def main():
     if args.command == "run" and not store.has_password:
         parser.error("Cadastre primeiro uma senha: python -m lockapp setup")
 
-    relay = Relay(mode, chip, offset, name)
+    if mode == "gpio":
+        if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not all(os.getenv(k) for k in (
+                "LOCK_GPIO_CHIP", "LOCK_GPIO_OFFSET", "LOCK_GPIO_NAME", "LOCK_GPIO_ACTIVE_LOW")):
+            parser.error("GPIO físico exige homologação e configuração explícita.")
+        if os.environ["LOCK_GPIO_ACTIVE_LOW"] not in ("0", "1"):
+            parser.error("Polaridade GPIO deve ser 0 ou 1.")
+    relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")
     if args.command == "relay-test":
         try:
             print("Pulso de 0,5 segundo no relé configurado.")

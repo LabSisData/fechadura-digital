@@ -21,4 +21,4 @@ SupplementaryGroups=video
 # Para hardware, adicione grupo GPIO, acesso ao chip e política de permissão testada.
 
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target
