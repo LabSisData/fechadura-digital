@@ -13,8 +13,8 @@
 {% if page == "home" %}
   <main class="kiosk">
     <header class="kiosk-header">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">FD</span><div><strong>Fechadura Digital</strong><span>LabSisData · Controle de acesso</span></div></div>
-      <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg><span>Configurações</span></a>
+      <div class="brand"><img class="kiosk-logo" src="{{ url_for('static', filename='logo-lsd.svg') }}" alt="Logo LSD" width="53" height="50"><div><strong>Fechadura Digital</strong><span>LabSisData · Controle de acesso</span></div></div>
+      <a class="settings-button" href="{{ url_for('settings') }}" aria-label="Abrir configurações" title="Configurações"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M10 2h4l.6 2.7 2 .9 2.4-1.5 2.9 2.9-1.5 2.4.9 2L24 12v2l-2.7.6-.9 2 1.5 2.4-2.9 2.9-2.4-1.5-2 .9L14 24h-4l-.6-2.7-2-.9L5 21.9 2.1 19l1.5-2.4-.9-2L0 14v-2l2.7-.6.9-2L2.1 7 5 4.1l2.4 1.5 2-.9z" transform="translate(2 1) scale(.83)"/><circle cx="12" cy="11.8" r="3.1"/></svg></a>
     </header>
     <div class="camera-shell">
       <div class="live-camera">

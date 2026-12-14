@@ -323,6 +323,16 @@ class WebTests(unittest.TestCase):
         self.assertTrue(self.store.verify_password("Outra Senha Forte 1"))
         self.assertEqual(self.client.get("/settings").status_code, 302)
 
+    def test_home_brand_and_icon_only_settings(self):
+        page = self.client.get("/").data.decode("utf-8")
+        self.assertIn('src="/static/logo-lsd.svg"', page)
+        self.assertIn('aria-label="Abrir configurações"', page)
+        self.assertNotIn('<span>Configurações</span>', page)
+        self.assertNotIn('>FD</span>', page)
+        with self.client.get("/static/logo-lsd.svg") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"<svg", response.data)
+
     def test_admin_dashboard_navigation_and_counts(self):
         self.store.add_person("Pessoa ativa", vector())
         blocked = self.store.add_person("Pessoa bloqueada", vector(1))
