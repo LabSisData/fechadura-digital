@@ -3,7 +3,6 @@ from collections import deque
 from datetime import timedelta
 import secrets
 import os
-import threading
 import time
 from functools import wraps
 
@@ -12,12 +11,15 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
 
 from .diagnostics import SystemMetrics
 from scripts.diagnostico_serial import check
+from .serial_bench import SERIAL_TEST_LOCK
 
 ATTEMPTS = deque()
 
 AUDIT_LABELS = {
     "access_granted": "Comando de liberação registrado",
     "access_simulated": "Liberação simulada",
+    "serial_simulation_ok": "Diagnóstico serial após simulação: OK",
+    "serial_simulation_failed": "Diagnóstico serial após simulação: falha",
     "face_bench_ok": "Demonstração de bancada (registro histórico)",
     "face_bench_failed": "Falha na demonstração facial de bancada",
     "admin_login": "Login administrativo",
@@ -34,7 +36,6 @@ AUDIT_LABELS = {
 def create_app(store, vision):
     app = Flask(__name__)
     system_metrics = SystemMetrics()
-    serial_test_lock = threading.Lock()
     app.secret_key = store.session_key
     app.config.update(
         MAX_CONTENT_LENGTH=8192, SESSION_COOKIE_HTTPONLY=True,
@@ -160,7 +161,7 @@ def create_app(store, vision):
             flash("Configure LOCK_SERIAL_DIAGNOSTIC_PORT antes do teste.")
         elif request.form.get("isolated") != "1":
             flash("Confirme a bancada isolada, sem atuador conectado.")
-        elif not serial_test_lock.acquire(blocking=False):
+        elif not SERIAL_TEST_LOCK.acquire(blocking=False):
             flash("Já existe um diagnóstico serial em andamento.")
         else:
             try:
@@ -173,7 +174,7 @@ def create_app(store, vision):
             except OSError:
                 flash("Arduino: comunicação indisponível. Confira a conexão e as permissões.")
             finally:
-                serial_test_lock.release()
+                SERIAL_TEST_LOCK.release()
         return redirect(url_for("settings", _anchor="funcionamento"))
 
     @app.get("/api/diagnostics")
