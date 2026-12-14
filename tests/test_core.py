@@ -119,6 +119,19 @@ class VisionTests(unittest.TestCase):
         self._sample(vector(), 4)
         self.assertEqual(self.vision._last_unlock, previous)
 
+    def test_simulated_grant_submits_serial_probe(self):
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        self._clear(1)
+        with patch("lockapp.core.submit_simulated_probe") as probe:
+            for now in (3, 3.2, 3.4, 3.6):
+                self._sample(vector(), now)
+            probe.assert_not_called()
+            self._sample(vector(), 3.8)
+            probe.assert_called_once_with(self.store)
+            self._sample(vector(), 4)
+            probe.assert_called_once()
+
     def test_spoof_and_missing_evidence_block(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
