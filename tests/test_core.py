@@ -168,6 +168,39 @@ class VisionTests(unittest.TestCase):
         self._sample(vector(), 3.8)
         self.assertEqual(self.relay.until, 0)
 
+    def test_enrollment_captures_five_and_preserves_existing_people(self):
+        self.store.add_person("Anterior", vector(1))
+        self.vision.refresh()
+        self.vision.begin_enroll("Nova pessoa")
+        now = time.monotonic()
+        for i in range(5):
+            self.vision._do_enroll(vector(), now + i, .58)
+        self.assertEqual(self.vision.snapshot()["enrollment_state"], "success")
+        self.assertEqual(len(self.store.list_people()), 2)
+        self.assertEqual(self.relay.until, 0)
+
+    def test_enrollment_cancel_and_timeout_do_not_save(self):
+        self.vision.begin_enroll("Pessoa teste")
+        self.vision.cancel_enroll()
+        self.assertEqual(self.vision.snapshot()["enrollment_state"], "cancelled")
+        self.vision.begin_enroll("Pessoa teste")
+        self.vision.enroll["deadline"] = time.monotonic() - 1
+        self.assertEqual(self.vision.snapshot()["enrollment_state"], "error")
+        self.assertEqual(self.store.list_people(), [])
+
+    def test_enrollment_duplicate_and_mixed_identity_rejected(self):
+        self.store.add_person("Existente", vector())
+        self.vision.refresh()
+        self.vision.begin_enroll("Duplicada")
+        self.vision._do_enroll(vector(), time.monotonic(), .58)
+        self.assertEqual(self.vision.snapshot()["enrollment_state"], "error")
+        self.vision.begin_enroll("Misturada")
+        now = time.monotonic()
+        self.vision._do_enroll(vector(1), now, .58)
+        self.vision._do_enroll(vector(2), now + 1, .58)
+        self.assertEqual(self.vision.snapshot()["enrollment_state"], "error")
+        self.assertEqual(len(self.store.list_people()), 1)
+
     def test_preview_encoding_is_rate_limited(self):
         frame = np.zeros((240, 320, 3), dtype=np.uint8)
         encoded = np.array([1, 2, 3], dtype=np.uint8)
@@ -269,6 +302,9 @@ class DummyVision:
         pass
 
     def begin_enroll(self, name):
+        pass
+
+    def cancel_enroll(self):
         pass
 
     def cancel_face_bench(self):

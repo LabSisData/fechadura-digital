@@ -93,7 +93,12 @@ def create_app(store, vision):
 
     @app.get("/api/status")
     def status():
-        return jsonify(vision.snapshot())
+        state = vision.snapshot()
+        if not session.get("admin"):
+            for key in ("enrollment", "enrollment_result", "enrollment_state",
+                        "enrollment_total", "enrollment_seconds"):
+                state.pop(key, None)
+        return jsonify(state)
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
@@ -121,6 +126,7 @@ def create_app(store, vision):
     @admin_only
     def logout():
         vision.cancel_face_bench()
+        vision.cancel_enroll()
         session.clear()
         return redirect(url_for("home"))
 
@@ -257,11 +263,19 @@ def create_app(store, vision):
     @admin_only
     def enroll():
         try:
+            if request.form.get("consent") != "1":
+                raise ValueError("Confirme o consentimento antes de cadastrar.")
             vision.begin_enroll(request.form.get("name", ""))
-            flash("Cadastro iniciado. Olhe para a câmera por alguns segundos.")
+            flash("Cadastro iniciado. Siga as orientações na tela.")
         except ValueError as exc:
             flash(str(exc))
-        return redirect(url_for("settings"))
+        return redirect(url_for("settings", _anchor="cadastro"))
+
+    @app.post("/enroll/cancel")
+    @admin_only
+    def cancel_enroll():
+        vision.cancel_enroll()
+        return redirect(url_for("settings", _anchor="cadastro"))
 
     @app.post("/person/<person_id>/permission")
     @admin_only

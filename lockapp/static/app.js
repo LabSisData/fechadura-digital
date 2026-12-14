@@ -32,10 +32,17 @@ if (statusEl || enrollEl || faceBenchEl) {
         if (faceBenchEl.textContent !== benchText) faceBenchEl.textContent = benchText;
       }
       if (enrollEl) {
-        const text = state.enrollment !== null
-          ? "Cadastrando: " + state.enrollment + "/5 amostras"
-          : state.enrollment_result;
+        const active = state.enrollment_state === "active";
+        const text = state.enrollment_result || "Informe o nome para começar.";
         if (enrollEl.textContent !== text) enrollEl.textContent = text;
+        enrollEl.dataset.state = state.enrollment_state || "idle";
+        document.getElementById("enroll-form").hidden = active;
+        document.getElementById("enroll-cancel").hidden = !active;
+        document.getElementById("enroll-progress-panel").hidden = !active;
+        document.getElementById("enroll-done").hidden = state.enrollment_state !== "success";
+        document.getElementById("enroll-progress").value = state.enrollment || 0;
+        document.getElementById("enroll-count").textContent = (state.enrollment || 0) + "/5 amostras";
+        document.getElementById("enroll-time").textContent = (state.enrollment_seconds || 0) + " s restantes";
       }
     } catch (error) {
       if (statusEl) statusEl.textContent = document.body.dataset.page === "home" ? "SEM COMUNICAÇÃO COM O SISTEMA" : "Sem comunicação com o sistema";
@@ -130,7 +137,7 @@ if (dashboard) {
   const pages = {
     "visao-geral": ["overview", "Visão geral"],
     "pessoas": ["people", "Pessoas"],
-    "cadastro": ["people", "Pessoas"],
+    "cadastro": ["enrollment", "Novo cadastro"],
     "camera": ["camera", "Câmera"],
     "funcionamento": ["relay", "Relé e Arduino"],
     "arduino": ["relay", "Relé e Arduino"],
@@ -146,6 +153,19 @@ if (dashboard) {
     const key = Object.prototype.hasOwnProperty.call(pages, requested) ? requested : "visao-geral";
     const [view, title] = pages[key];
     dashboard.dataset.view = view;
+    const enrollVideo = document.getElementById("enroll-video");
+    if (enrollVideo) {
+      if (view === "enrollment") {
+        if (!enrollVideo.hasAttribute("src")) enrollVideo.src = enrollVideo.dataset.src;
+      }
+      else enrollVideo.removeAttribute("src");
+    }
+    const settingsVideo = document.getElementById("settings-video");
+    if (settingsVideo) {
+      if (view === "camera") {
+        if (!settingsVideo.hasAttribute("src")) settingsVideo.src = settingsVideo.dataset.src;
+      } else settingsVideo.removeAttribute("src");
+    }
     dashboard.querySelector("#dashboard-title").textContent = title;
     dashboard.querySelector("[data-overview]").hidden = view !== "overview";
     panels.forEach(panel => { panel.hidden = !panel.dataset.adminView.split(" ").includes(view); });
