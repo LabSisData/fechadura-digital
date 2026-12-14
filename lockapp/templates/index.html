@@ -24,7 +24,6 @@
       </div>
       </div>
       {% if session.get("admin") %}
-      <p class="kiosk-bench-status" id="face-bench-status" role="status" aria-live="polite">CONSULTANDO TESTE DE BANCADA…</p>
       {% endif %}
     </div>
   </main>
@@ -54,13 +53,12 @@
         <a href="#pessoas" data-view-link="people"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg><span>Pessoas</span></a>
         <a href="#cadastro" data-view-link="enrollment"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg><span>Novo cadastro</span></a>
         <a href="#camera" data-view-link="camera"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Câmera</span></a>
-        <a href="#funcionamento" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg><span>Relé e Arduino</span></a>
+        <a href="#funcionamento" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg><span>Modo de operação</span></a>
         <a href="#historico" data-view-link="history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></a>
         <p class="nav-label advanced-label">SISTEMA</p>
         <a href="#acesso" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span>Configurações avançadas</span></a>
         <a href="#seguranca" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span>Senha</span></a>
         <a href="#diagnosticos" data-view-link="advanced"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg><span>Diagnósticos</span></a>
-        <a href="#arduino" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v16m0-16-3 3m3-3 3 3M12 15l-5-4V8m5 4 5-4V5"/><circle cx="7" cy="7" r="1"/><circle cx="12" cy="20" r="1.5"/><rect x="16" y="3" width="2" height="2"/></svg><span>Comunicação USB</span></a>
       </nav>
       <div class="sidebar-footer">
         <span class="local-indicator"><span aria-hidden="true"></span> Ambiente local</span>
@@ -85,7 +83,7 @@
       <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong></div>
       <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong></div>
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong></div>
-      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ "Simulação" if snapshot.relay_mode == "mock" else "GPIO" }}</strong><small>{{ "Relé físico apenas em teste" if snapshot.relay_mode == "mock" else "GPIO configurado" }}</small></div>
+      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ "Simulação" if snapshot.relay_mode == "mock" else "Produção (GPIO)" }}</strong><small>{{ "Nenhuma saída física" if snapshot.relay_mode == "mock" else "GPIO configurado" }}</small></div>
     </section>
     <p class="admin-notice">Teste físico: bancada isolada, sem carga ou fechadura.</p>
     <div class="settings-grid admin-grid">
@@ -173,20 +171,6 @@
           <button type="submit" class="secondary-button">Reiniciar câmera</button>
         </form>
       </section>
-      <section class="card" id="arduino" data-admin-view="relay">
-        <details class="advanced-section"><summary>Diagnóstico Arduino (USB)</summary><div class="advanced-content">
-        <p class="muted">/dev/ttyUSB0 · 9600 baud · Firmware TESTE/OK</p>
-        {% if snapshot.relay_mode == "mock" %}
-        <form method="post" action="{{ url_for('arduino_diagnostics') }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <label class="check"><input type="checkbox" name="disconnected" value="1" required> Relé e cargas desconectados; firmware de diagnóstico instalado.</label>
-          <button type="submit">Testar comunicação com Arduino</button>
-        </form>
-        {% else %}
-        <p class="muted">Disponível somente em simulação.</p>
-        {% endif %}
-      </div></details>
-      </section>
       <section class="card access-card" id="acesso" data-admin-view="advanced">
         <details class="advanced-section"><summary>Controle de acesso</summary><div class="advanced-content">
         <form method="post" action="{{ url_for('access') }}" class="form-grid">
@@ -226,28 +210,17 @@
       </div></details>
       </section>
       <section class="card system-card" id="funcionamento" data-admin-view="overview relay">
-        <header class="panel-heading"><div><h2>Relé / Arduino USB</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg></header>
+        <header class="panel-heading"><div><h2>Modo de operação</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg></header>
+        <div class="message" role="status"><strong>Modo atual: {{ "Simulação" if snapshot.relay_mode == "mock" else "Produção (GPIO)" }}</strong></div>
         {% if snapshot.relay_mode == "mock" %}
-        <form method="post" action="{{ url_for('relay_bench_diagnostics') }}" class="spaced" data-confirm="Solicitar um pulso de bancada de 0,5 segundo?">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <p class="muted">Pulso de teste: 0,5 s.</p>
-          <label class="check"><input type="checkbox" name="isolated" value="1" required> Montagem de baixa tensão validada, firmware instalado, saídas sem carga e teste supervisionado.</label>
-          <button type="submit" id="relay-bench-button">Testar relé físico (bancada)</button>
-        </form>
-        <div class="panel-divider"></div>
-        <h3>Reconhecimento facial + relé</h3>
-        <p class="muted">Um acionamento em até 60 s.</p>
-        <p class="message" id="face-bench-status" role="status" aria-live="polite">{{ snapshot.face_bench_status | default("Desativado.") }}</p>
-        <form method="post" action="{{ url_for('face_bench') }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <label class="check"><input type="checkbox" name="isolated" value="1" required> Teste supervisionado, saídas sem carga ou fechadura.</label>
-          <button type="submit">Autorizar teste facial e abrir câmera</button>
-        </form>
-        <form method="post" action="{{ url_for('cancel_face_bench') }}" class="spaced">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <button type="submit" class="secondary-button">Cancelar demonstração</button>
-        </form>
+        <p>O reconhecimento está ativo, mas nenhuma saída física é acionada.</p>
+        {% else %}
+        <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
         {% endif %}
+        <h3>Alterar o modo</h3>
+        <p class="muted">O modo é definido na inicialização, fora do navegador, para evitar acionamento acidental. A configuração padrão é simulação.</p>
+        <p class="muted">Para produção, consulte a seção Modo de operação do README, confirme chip, linha, nome e polaridade no equipamento e obtenha a validação técnica. Reinicie o serviço após configurar o ambiente.</p>
+        <p class="muted small">Não conecte a fechadura real antes da homologação elétrica e da saída de emergência independente.</p>
       </section>
       <section class="card diagnostics-card" id="diagnosticos" data-admin-view="advanced" data-diagnostics-url="{{ url_for('diagnostics') }}">
         <details class="advanced-section"><summary>Diagnósticos do sistema</summary><div class="advanced-content">

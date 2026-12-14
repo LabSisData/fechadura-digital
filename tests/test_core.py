@@ -119,35 +119,6 @@ class VisionTests(unittest.TestCase):
         self._sample(vector(), 4)
         self.assertEqual(self.vision._last_unlock, previous)
 
-    def test_face_bench_is_single_use_and_requires_arming(self):
-        self.store.add_person("Ana", vector())
-        self.vision.refresh()
-        now = time.monotonic()
-        with patch("lockapp.core.test_bench_relay", return_value=(True, "Pulso confirmado.")) as pulse:
-            self.vision.arm_face_bench()
-            self._clear(now)
-            for i in range(5):
-                self._sample(vector(1), now + 1.8 + .2*i)
-            pulse.assert_not_called()
-            for i in range(5):
-                self._sample(vector(), now + 2.8 + .2*i)
-            pulse.assert_called_once_with()
-            self.assertEqual(self.vision.snapshot()["face_bench_status"], "Pulso confirmado.")
-            self._sample(vector(), now + 4)
-            pulse.assert_called_once_with()
-
-    def test_face_bench_expires_without_pulse(self):
-        self.store.add_person("Ana", vector())
-        self.vision.refresh()
-        self.vision.arm_face_bench()
-        with patch("lockapp.core.test_bench_relay") as pulse:
-            now = time.monotonic() + 61
-            self._clear(now)
-            for i in range(5):
-                self._sample(vector(), now + 1.8 + .2*i)
-            pulse.assert_not_called()
-            self.assertIn("esgotado", self.vision.snapshot()["face_bench_status"])
-
     def test_spoof_and_missing_evidence_block(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
@@ -307,13 +278,6 @@ class DummyVision:
     def cancel_enroll(self):
         pass
 
-    def cancel_face_bench(self):
-        pass
-
-    def arm_face_bench(self):
-        pass
-
-
 class WebTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -436,80 +400,20 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("status", data)
         self.assertIn(b'id="diagnosticos"', self.client.get("/settings").data)
 
-    def test_arduino_diagnostic_requires_admin_csrf_and_confirmation(self):
+    def test_operation_mode_panel_and_removed_routes(self):
         self.client.get("/login")
         with self.client.session_transaction() as sess:
             token = sess["csrf"]
-        with patch("lockapp.server.test_arduino_connection", return_value=(True, "Arduino respondeu OK.")) as probe:
-            self.assertEqual(self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"}).status_code, 302)
-            probe.assert_not_called()
-            self.client.post("/login", data={"password": "Senha Segura 12345", "_csrf": token})
-            with self.client.session_transaction() as sess:
-                token = sess["csrf"]
-            self.assertIn(b"Testar comunica", self.client.get("/settings").data)
-            self.assertEqual(self.client.post("/diagnostics/arduino", data={"disconnected": "1"}).status_code, 403)
-            self.client.post("/diagnostics/arduino", data={"_csrf": token})
-            probe.assert_not_called()
-            self.vision.relay.mode = "gpio"
-            self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"})
-            probe.assert_not_called()
-            self.vision.relay.mode = "mock"
-            response = self.client.post("/diagnostics/arduino", data={"_csrf": token, "disconnected": "1"}, follow_redirects=True)
-            probe.assert_called_once_with()
-            self.assertIn(b"Arduino respondeu OK.", response.data)
-
-    def test_relay_panel_removes_visual_simulation_and_preserves_bench_controls(self):
-        self.assertNotIn(b'relay-simulation-button', self.client.get("/").data)
-        self.assertEqual(self.client.get("/settings").status_code, 302)
-        with self.client.session_transaction() as sess:
             sess["admin"] = True
         page = self.client.get("/settings").data
-        self.assertNotIn(b'id="relay-simulation-button"', page)
-        self.assertIn(b'id="relay-bench-button"', page)
-        self.assertIn(b'id="face-bench-status"', page)
+        self.assertIn(b"Modo de opera", page)
+        self.assertIn(b"Modo atual: Simula", page)
+        self.assertNotIn(b"Arduino", page)
+        for route in ("/diagnostics/arduino", "/diagnostics/relay-bench", "/diagnostics/face-bench"):
+            self.assertEqual(self.client.post(route, data={"_csrf": token}).status_code, 404)
         self.assertEqual(self.vision.relay.until, 0)
-        snapshot = dict(self.vision.snapshot(), relay_mode="gpio")
-        with patch.object(self.vision, "snapshot", return_value=snapshot):
-            self.assertNotIn(b'id="relay-bench-button"', self.client.get("/settings").data)
-
-    def test_bench_relay_requires_admin_csrf_mock_and_confirmation(self):
-        self.client.get("/login")
-        with self.client.session_transaction() as sess:
-            token = sess["csrf"]
-        with patch("lockapp.server.test_bench_relay", return_value=(True, "Pulso confirmado.")) as probe:
-            self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"})
-            probe.assert_not_called()
-            with self.client.session_transaction() as sess:
-                sess["admin"] = True
-            self.assertIn(b'id="relay-bench-button"', self.client.get("/settings").data)
-            self.assertEqual(self.client.post("/diagnostics/relay-bench", data={"isolated": "1"}).status_code, 403)
-            self.client.post("/diagnostics/relay-bench", data={"_csrf": token})
-            self.vision.relay.mode = "gpio"
-            self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"})
-            probe.assert_not_called()
-            self.vision.relay.mode = "mock"
-            result = self.client.post("/diagnostics/relay-bench", data={"_csrf": token, "isolated": "1"}, follow_redirects=True)
-            probe.assert_called_once_with()
-            self.assertIn(b"Pulso confirmado.", result.data)
-            self.assertEqual(self.vision.relay.until, 0)
-
-    def test_face_bench_route_requires_admin_csrf_and_confirmation(self):
-        self.client.get("/login")
-        with self.client.session_transaction() as sess:
-            token = sess["csrf"]
-        with patch.object(self.vision, "arm_face_bench") as arm:
-            self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
-            arm.assert_not_called()
-            with self.client.session_transaction() as sess:
-                sess["admin"] = True
-            self.assertEqual(self.client.post("/diagnostics/face-bench", data={"isolated": "1"}).status_code, 403)
-            self.client.post("/diagnostics/face-bench", data={"_csrf": token})
-            arm.assert_not_called()
-            result = self.client.post("/diagnostics/face-bench", data={"_csrf": token, "isolated": "1"})
-            self.assertEqual(result.status_code, 302)
-            self.assertEqual(result.headers["Location"], "/")
-            self.assertIn(b'id="face-bench-status"', self.client.get("/").data)
-            arm.assert_called_once_with()
+        with patch.object(self.vision, "snapshot", return_value=dict(self.vision.snapshot(), relay_mode="gpio")):
+            self.assertIn(b"Produ", self.client.get("/settings").data)
 
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")
