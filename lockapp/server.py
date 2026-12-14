@@ -126,6 +126,7 @@ def create_app(store, vision):
     @admin_only
     def logout():
         vision.cancel_face_bench()
+        vision.cancel_enroll()
         session.clear()
         return redirect(url_for("home"))
 
@@ -262,6 +263,8 @@ def create_app(store, vision):
     @admin_only
     def enroll():
         try:
+            if request.form.get("consent") != "1":
+                raise ValueError("Confirme o consentimento antes de cadastrar.")
             vision.begin_enroll(request.form.get("name", ""))
             flash("Cadastro iniciado. Siga as orientações na tela.")
         except ValueError as exc:

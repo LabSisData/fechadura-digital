@@ -358,6 +358,8 @@ class Vision:
         with self.mu:
             if self.enroll is not None:
                 raise ValueError("Já existe um cadastro em andamento")
+            if self.stop.is_set() or self._face_bench_running:
+                raise ValueError("Cadastro indisponível durante a operação atual.")
             if any(p["name"].casefold() == name.casefold() for p in self.store.list_people()):
                 raise ValueError("Nome já cadastrado")
             self.cancel_face_bench()
@@ -548,7 +550,9 @@ class Vision:
                 else:
                     face = faces[0]
                     # Não identificar rostos pequenos: baixa qualidade eleva falso positivo.
-                    if face[2] < 80 or face[3] < 80:
+                    min_width = max(40, 80 * 320 / frame.shape[1]) if enrolling else 80
+                    min_height = max(40, 80 * 240 / frame.shape[0]) if enrolling else 80
+                    if face[2] < min_width or face[3] < min_height:
                         with self.mu:
                             self.evidence.reject(now)
                             self.status = "Aproxime o rosto da câmera"

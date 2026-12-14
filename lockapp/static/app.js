@@ -155,8 +155,16 @@ if (dashboard) {
     dashboard.dataset.view = view;
     const enrollVideo = document.getElementById("enroll-video");
     if (enrollVideo) {
-      if (view === "enrollment") enrollVideo.src = enrollVideo.dataset.src;
+      if (view === "enrollment") {
+        if (!enrollVideo.hasAttribute("src")) enrollVideo.src = enrollVideo.dataset.src;
+      }
       else enrollVideo.removeAttribute("src");
+    }
+    const settingsVideo = document.getElementById("settings-video");
+    if (settingsVideo) {
+      if (view === "camera") {
+        if (!settingsVideo.hasAttribute("src")) settingsVideo.src = settingsVideo.dataset.src;
+      } else settingsVideo.removeAttribute("src");
     }
     dashboard.querySelector("#dashboard-title").textContent = title;
     dashboard.querySelector("[data-overview]").hidden = view !== "overview";
