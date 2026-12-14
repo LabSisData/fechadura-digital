@@ -344,7 +344,7 @@ class WebTests(unittest.TestCase):
         self.assertIn('data-metric="total">2</strong>', page)
         self.assertIn('data-metric="authorized">1</strong>', page)
         self.assertIn('data-metric="blocked">1</strong>', page)
-        self.assertIn("Relé físico apenas em teste", page)
+        self.assertIn("Nenhuma saída física", page)
         self.assertNotIn("professor", page.lower())
         self.assertIn("teste supervisionado", page.lower())
         self.assertIn("admin.css", page)

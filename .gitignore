@@ -8,3 +8,8 @@ models/*.onnx
 *.key
 .env
 instance/
+
+# Modelos gerados pelo instalador, inclusive anti-spoofing.
+/models/**/*.onnx
+/models/**/*.download
+/models/antispoof/manifest.json

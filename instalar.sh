@@ -28,8 +28,8 @@ python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] in ((3, 11), (3, 12))
 if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv .venv
 fi
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+.venv/bin/python -m pip install --no-cache-dir --upgrade pip
+.venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 .venv/bin/python scripts/download_models.py
 .venv/bin/python -m compileall -q lockapp scripts tests
 .venv/bin/python -m unittest discover -s tests -v
