@@ -151,3 +151,7 @@ A instalação elétrica e a liberação para uso real devem ser conduzidas pelo
 - [Roteiro de validação do protótipo](docs/VALIDACAO.md)
 - [Testes automatizados — GitHub Actions](https://github.com/LabSisData/fechadura-digital/actions)
 - [OpenCV — reconhecimento facial](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html)
+
+### Cadastro facial guiado
+
+Em Configurações → Novo cadastro, informe o nome, confirme o consentimento e inicie a captura. A prévia, o progresso e as orientações aparecem na mesma tela. São cinco amostras em até 90 segundos; o cadastro pode ser cancelado sem gravar amostras parciais. O reconhecimento de acesso fica pausado durante o cadastro. A vivacidade permanece obrigatória e usa a imagem original, sem reduzir a resolução para a análise anti-spoof. Validação no Orange Pi ainda necessária.

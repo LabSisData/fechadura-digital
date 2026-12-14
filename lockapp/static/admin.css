@@ -119,3 +119,17 @@ body[data-page="settings"], body[data-page="login"] { --lsd-navy: #111b34; --lsd
 .admin-layout a:not(.secondary-button):not(.danger-button):not([data-view-link]), .auth a { color: var(--lsd-blue, #86c5ff); }
 .admin-layout button:not(.secondary-button):not(.danger-button):hover, .auth button:hover { background: #ffc34a; }
 .admin-grid .check input { accent-color: var(--lsd-gold, #ffb000); }
+
+/* Cadastro facial em etapa dedicada, com prévia e feedback de captura. */
+.admin-layout[data-view="enrollment"] #cadastro { grid-column: 1 / -1; }
+.enrollment-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.enrollment-preview { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #061530; border-radius: 12px; border: 1px solid var(--border); }
+.enrollment-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.face-guide { position: absolute; inset: 12% 27%; border: 2px dashed #ffb000; border-radius: 48%; pointer-events: none; }
+.enrollment-count { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 10px; }
+.enrollment-count span { color: var(--muted); font-size: 12px; }
+#enroll-progress { width: 100%; height: 15px; accent-color: #ffb000; }
+#enroll-status[data-state="success"] { background: #23372c; color: #b4dfc5; border-color: #4a7560; }
+#enroll-status[data-state="error"] { background: #39292c; color: #e9aeb4; border-color: #835052; }
+#enroll-done { display: inline-flex; align-items: center; justify-content: center; }
+@media(max-width: 760px) { .enrollment-layout { grid-template-columns: 1fr; gap: 12px; } }

@@ -32,6 +32,8 @@ DEFAULTS = {
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
 # Match the web stream polling interval without encoding unused intermediate frames.
 PREVIEW_INTERVAL = 0.13
+ENROLL_SAMPLES = 5
+ENROLL_TIMEOUT = 90
 
 
 def normalized(values):
@@ -318,6 +320,7 @@ class Vision:
         self.metrics = FrameMetrics()
         self.enroll = None
         self.enroll_result = ""
+        self.enroll_state = "idle"
         self.restart = threading.Event()
         self.stop = threading.Event()
         self.thread = None
@@ -359,9 +362,30 @@ class Vision:
                 raise ValueError("Nome já cadastrado")
             self.cancel_face_bench()
             self.evidence.invalidate()
+            self.relay.off()
             self.enroll = {"name": name, "samples": [], "next": 0.0,
-                           "deadline": time.monotonic() + 40}
-            self.enroll_result = "Aguarde: posicione um rosto diante da câmera"
+                           "deadline": time.monotonic() + ENROLL_TIMEOUT}
+            self.enroll_state = "active"
+            self.enroll_result = "Centralize o rosto e olhe para a câmera."
+
+    def _finish_enroll(self, state, message):
+        self.enroll = None
+        self.enroll_state = state
+        self.enroll_result = message
+        self.evidence.invalidate()
+
+    def cancel_enroll(self):
+        with self.mu:
+            if self.enroll is not None:
+                self._finish_enroll("cancelled", "Cadastro cancelado. Nenhuma biometria salva.")
+
+    def _enroll_timeout(self, now):
+        if self.enroll is not None and now >= self.enroll["deadline"]:
+            self._finish_enroll("error", "Tempo esgotado. Tente novamente com boa iluminação.")
+
+    def _enroll_hint(self, message):
+        if self.enroll is not None:
+            self.enroll_result = message
 
     def arm_face_bench(self):
         """Autoriza uma única demonstração isolada, sem mudar o modo do relé."""
@@ -387,10 +411,15 @@ class Vision:
 
     def snapshot(self):
         with self.mu:
-            self._expire_face_bench(time.monotonic())
+            now = time.monotonic()
+            self._expire_face_bench(now)
+            self._enroll_timeout(now)
             progress = (len(self.enroll["samples"]) if self.enroll else None)
             return {"status": self.status, "enrollment": progress,
                     "enrollment_result": self.enroll_result, "relay_mode": self.relay.mode,
+                    "enrollment_state": self.enroll_state,
+                    "enrollment_total": ENROLL_SAMPLES,
+                    "enrollment_seconds": max(0, int(self.enroll["deadline"] - now + .99)) if self.enroll else 0,
                     "face_bench_status": self._face_bench_status}
 
     def frame(self):
@@ -420,6 +449,8 @@ class Vision:
             recognizer = cv2.FaceRecognizerSF.create(str(self.model_dir / MODEL_FILES[1]), "")
             while not self.stop.is_set():
                 self.relay.tick()
+                with self.mu:
+                    self._enroll_timeout(time.monotonic())
                 settings = self.store.settings()
                 cc = settings["camera"]
                 if previous_access != settings["access"]:
@@ -451,6 +482,7 @@ class Vision:
                         cap = None
                         with self.mu:
                             self.status = "Câmera indisponível: verifique /dev/video*"
+                            self._enroll_hint("Câmera indisponível. Verifique a conexão.")
                         continue
                     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
                     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
@@ -464,6 +496,7 @@ class Vision:
                     self.relay.off()
                     with self.mu:
                         self.status = "Falha de captura: reconectando câmera"
+                        self._enroll_hint("Reconectando a câmera. Aguarde.")
                         self.evidence.invalidate()
                         self.jpeg = None
                     previous_frame = None
@@ -473,6 +506,7 @@ class Vision:
                     with self.mu:
                         self.evidence.invalidate()
                         self.status = 'Quadro repetido: acesso bloqueado'
+                        self._enroll_hint('Imagem repetida. Aguarde a câmera ou mova levemente o rosto.')
                         self.jpeg = None
                     self.relay.off()
                     if analysis_started - last_unique > 2:
@@ -491,6 +525,7 @@ class Vision:
                     with self.mu:
                         self.evidence.invalidate()
                         self.status = 'Iluminação insuficiente'
+                        self._enroll_hint('Iluminação insuficiente. Ilumine o rosto pela frente.')
                     self.relay.off()
                     self._publish_preview(frame, analysis_started)
                     continue
@@ -498,7 +533,8 @@ class Vision:
                 faces = [] if faces is None else faces
                 now = analysis_started
                 with self.mu:
-                    enrolling = self.enroll is not None
+                    enrollment = self.enroll
+                    enrolling = enrollment is not None
                 if len(faces) != 1:
                     with self.mu:
                         if len(faces) == 0 and not enrolling:
@@ -507,9 +543,8 @@ class Vision:
                             self.evidence.invalidate()
                         self.status = ("Procurando rostos" if len(faces) == 0
                                        else "Uma pessoa por vez")
-                        if self.enroll and now > self.enroll["deadline"]:
-                            self.enroll = None
-                            self.enroll_result = "Tempo de cadastro esgotado"
+                        self._enroll_hint("Posicione o rosto na câmera." if len(faces) == 0
+                                          else "Somente uma pessoa na imagem.")
                 else:
                     face = faces[0]
                     # Não identificar rostos pequenos: baixa qualidade eleva falso positivo.
@@ -517,29 +552,39 @@ class Vision:
                         with self.mu:
                             self.evidence.reject(now)
                             self.status = "Aproxime o rosto da câmera"
+                            self._enroll_hint("Aproxime o rosto, mantendo-o inteiro na imagem.")
                     else:
                         aligned = recognizer.alignCrop(view, face)
                         vector = normalized(recognizer.feature(aligned))
                         x, y, w, h = [int(v) for v in face[:4]]
                         scale_x, scale_y = frame.shape[1] / 320, frame.shape[0] / 240
-                        evidence_frame = view.copy()
+                        evidence_frame = frame.copy()
+                        evidence_face = face.copy()
+                        evidence_face[[0, 2, 4, 6, 8, 10, 12]] *= scale_x
+                        evidence_face[[1, 3, 5, 7, 9, 11, 13]] *= scale_y
                         cv2.rectangle(frame, (int(x*scale_x), int(y*scale_y)),
                                       (int((x+w)*scale_x), int((y+h)*scale_y)),
                                       (200, 220, 200), 2)
                         if enrolling:
                             with self.mu:
                                 self.evidence.invalidate()
-                            prediction = self.antispoof.analyze(evidence_frame, face)
-                            if prediction.get("state") == "live":
-                                self._do_enroll(vector, now, settings["access"]["min_score"])
-                            else:
+                                due = self.enroll is enrollment and now >= enrollment["next"]
+                            if due:
+                                try:
+                                    prediction = self.antispoof.analyze(evidence_frame, evidence_face)
+                                except Exception:
+                                    LOG.exception("Falha na vivacidade do cadastro")
+                                    prediction = dict(state="error", reason="Falha na análise. Tente novamente.")
                                 with self.mu:
-                                    self.status = "Cadastro: vivacidade não confirmada"
-                                    if self.enroll and now > self.enroll["deadline"]:
-                                        self.enroll = None
-                                        self.enroll_result = "Tempo de cadastro esgotado"
+                                    if self.enroll is enrollment:
+                                        if prediction.get("state") == "live":
+                                            self._do_enroll(vector, time.monotonic(), settings["access"]["min_score"])
+                                        else:
+                                            self.enroll["next"] = now + .35
+                                            self._enroll_hint(prediction.get("reason") or
+                                                              "Centralize o rosto e ajuste a iluminação.")
                         else:
-                            self._recognize(vector, now, settings["access"], evidence_frame, face)
+                            self._recognize(vector, now, settings["access"], evidence_frame, evidence_face)
                 analysis_finished = time.monotonic()
                 self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000)
                 self._publish_preview(frame, analysis_finished)
@@ -549,6 +594,8 @@ class Vision:
             LOG.exception("Falha no processador facial; saída deve permanecer fechada")
             with self.mu:
                 self.status = "Falha interna: acesso bloqueado"
+                if self.enroll:
+                    self._finish_enroll("error", "Falha na câmera. Reinicie o sistema e tente novamente.")
         finally:
             self.cancel_face_bench()
             with self.mu:
@@ -565,37 +612,33 @@ class Vision:
             req = self.enroll
             if not req:
                 return
-            if now > req["deadline"]:
-                self.enroll = None
-                self.enroll_result = "Tempo de cadastro esgotado"
+            if now >= req["deadline"]:
+                self._enroll_timeout(now)
                 return
             if now < req["next"]:
                 return
             for _, _, known in self.all_templates:
                 if float(np.dot(vector, known)) >= threshold:
-                    self.enroll = None
-                    self.enroll_result = "Rosto já pertence a outra pessoa cadastrada"
+                    self._finish_enroll("error", "Rosto já pertence a outra pessoa cadastrada")
                     self.status = self.enroll_result
                     return
             if req["samples"] and float(np.dot(vector, req["samples"][0])) < .46:
-                self.enroll = None
-                self.enroll_result = "Cadastro interrompido: identidade inconsistente"
+                self._finish_enroll("error", "Cadastro interrompido: identidade inconsistente")
                 self.status = self.enroll_result
                 return
             req["samples"].append(vector)
             req["next"] = now + 0.6
-            self.status = f"Cadastrando: amostra {len(req['samples'])}/5"
-            if len(req["samples"]) == 5:
+            self.status = f"Cadastrando: amostra {len(req['samples'])}/{ENROLL_SAMPLES}"
+            self._enroll_hint("Amostra aceita. Mova levemente o rosto, sem sair do enquadramento.")
+            if len(req["samples"]) == ENROLL_SAMPLES:
                 try:
                     mean = normalized(np.mean(req["samples"], axis=0))
                     self.store.add_person(req["name"], mean)
-                    self.enroll_result = "Cadastro concluído: " + req["name"]
+                    self._finish_enroll("success", "Cadastro concluído: " + req["name"])
                     self.status = self.enroll_result
                     self.refresh()
                 except (ValueError, sqlite3.IntegrityError) as exc:
-                    self.enroll_result = "Falha no cadastro: " + str(exc)
-                finally:
-                    self.enroll = None
+                    self._finish_enroll("error", "Falha no cadastro: " + str(exc))
 
     def _recognize(self, vector, now, access, frame=None, face=None):
         bench_requested = False

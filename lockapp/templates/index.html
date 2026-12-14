@@ -52,7 +52,7 @@
         <p class="nav-label">GERENCIAR</p>
         <a href="#visao-geral" data-view-link="overview"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg><span>Visão geral</span></a>
         <a href="#pessoas" data-view-link="people"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></svg><span>Pessoas</span></a>
-        <a href="#cadastro" data-view-link="people"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg><span>Novo cadastro</span></a>
+        <a href="#cadastro" data-view-link="enrollment"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg><span>Novo cadastro</span></a>
         <a href="#camera" data-view-link="camera"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Câmera</span></a>
         <a href="#funcionamento" data-view-link="relay"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg><span>Relé e Arduino</span></a>
         <a href="#historico" data-view-link="history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></a>
@@ -110,17 +110,34 @@
           </div>
         {% else %}<p class="empty-state">Nenhuma pessoa cadastrada.</p>{% endif %}
       </section>
-      <section class="card enroll-card" id="cadastro" data-admin-view="people">
+      <section class="card enroll-card" id="cadastro" data-admin-view="enrollment">
         <header class="panel-heading"><div><h2>Cadastrar pessoa</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M19 8v6m-3-3h6"/></svg></header>
-        <p class="muted">Olhe para a câmera. Cinco amostras, sem salvar fotos.</p>
-        <form method="post" action="{{ url_for('enroll') }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-          <label for="name">Nome completo ou identificador</label>
-          <input id="name" name="name" minlength="2" maxlength="70" autocomplete="off" required>
-          <button type="submit">Iniciar cadastro</button>
-        </form>
-        <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result }}</p>
-        <p class="muted small">Cadastro biométrico somente com consentimento informado.</p>
+        <div class="enrollment-layout">
+          <div class="enrollment-camera">
+            <div class="enrollment-preview"><img id="enroll-video" data-src="{{ url_for('video') }}" alt="Câmera ao vivo"><span class="face-guide" aria-hidden="true"></span></div>
+            <p class="muted small">Enquadre uma única pessoa, com o rosto inteiro e iluminação frontal.</p>
+          </div>
+          <div class="enrollment-controls">
+            <form method="post" action="{{ url_for('enroll') }}" id="enroll-form" {% if snapshot.enrollment is not none %}hidden{% endif %}>
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <label for="name">Nome completo ou identificador</label>
+              <input id="name" name="name" minlength="2" maxlength="70" autocomplete="off" required placeholder="Digite o nome">
+              <label class="check"><input type="checkbox" required> A pessoa consentiu com o cadastro biométrico.</label>
+              <button type="submit">Iniciar captura facial</button>
+            </form>
+            <div id="enroll-progress-panel" {% if snapshot.enrollment is none %}hidden{% endif %}>
+              <div class="enrollment-count"><strong id="enroll-count">{{ snapshot.enrollment or 0 }}/5 amostras</strong><span id="enroll-time"></span></div>
+              <progress id="enroll-progress" max="5" value="{{ snapshot.enrollment or 0 }}" aria-label="Progresso do cadastro"></progress>
+            </div>
+            <p id="enroll-status" class="message" role="status" aria-live="polite">{{ snapshot.enrollment_result or "Informe o nome para começar." }}</p>
+            <form method="post" action="{{ url_for('cancel_enroll') }}" id="enroll-cancel" {% if snapshot.enrollment is none %}hidden{% endif %}>
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <button type="submit" class="secondary-button">Cancelar cadastro</button>
+            </form>
+            <a href="{{ url_for('settings', _anchor='pessoas') }}" id="enroll-done" class="secondary-button" {% if snapshot.enrollment_state != 'success' %}hidden{% endif %}>Ver pessoas cadastradas</a>
+            <p class="muted small">São salvas apenas características biométricas criptografadas, sem fotos.</p>
+          </div>
+        </div>
       </section>
       <section class="card camera-card" id="camera" data-admin-view="camera">
         <header class="panel-heading"><div><h2>Câmera</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></header>
