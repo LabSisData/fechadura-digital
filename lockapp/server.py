@@ -154,7 +154,7 @@ def create_app(store, vision):
     @app.post("/serial-diagnostic")
     @admin_only
     def serial_diagnostic():
-        if vision.snapshot()["relay_mode"] != "mock":
+        if vision.snapshot()["relay_mode"] not in ("mock", "arduino"):
             abort(403)
         port = os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "")
         if not port.startswith(("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
