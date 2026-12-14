@@ -169,3 +169,7 @@ O reconhecimento facial permanece em simulação. Para verificar a comunicação
 ### Fluxo de reconhecimento simulado e diagnóstico USB
 
 Opcionalmente, em bancada isolada e com o atuador desconectado, defina `LOCK_SERIAL_BENCH=1` junto com `LOCK_SERIAL_DIAGNOSTIC_PORT` e mantenha `LOCK_RELAY_MODE=mock`. Após uma liberação simulada válida, o serviço verifica apenas TESTE/OK em segundo plano e registra um evento separado no Histórico. O diagnóstico não interfere na decisão facial e não aciona o relé. Sem a variável de opção, a simulação funciona como antes. Não representa homologação física.
+
+### Modo Arduino USB (simulação)
+
+O modo `arduino` é uma opção explícita de simulação que reutiliza a comunicação TESTE/OK após uma autorização facial simulada. Exige uma porta em `LOCK_SERIAL_DIAGNOSTIC_PORT`. Não habilita GPIO nem comandos de acionamento físico. Utilize somente em bancada isolada, com fonte do atuador desligada e fechadura desconectada. O painel e o histórico distinguem diagnóstico serial de abertura física. O modo padrão continua sendo mock; a homologação física permanece pendente.
