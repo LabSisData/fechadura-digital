@@ -21,6 +21,7 @@ from .diagnostics import FrameMetrics
 from .anti_spoof import AntiSpoofEngine
 from .decision import State
 from .evidence import Evidence
+from .serial_bench import submit_simulated_probe
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -652,6 +653,8 @@ class Vision:
                     self.store.audit(
                         "access_granted" if self.relay.mode == "gpio" else "access_simulated", ident)
                 self._last_unlock = now
+                if self.relay.mode == "mock":
+                    submit_simulated_probe(self.store)
                 self.status = ("Identidade autorizada (simulação): " if self.relay.mode == "mock"
                                else "Acesso permitido: ") + name
     def shutdown(self):
