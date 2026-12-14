@@ -77,9 +77,17 @@ bash atualizar.sh
 bash iniciar.sh
 ```
 
-O atualizador exige a branch `main` sem alterações em arquivos rastreados. Arquivos locais não rastreados não impedem atualizações sem conflitos. Usa fetch e merge fast-forward sem sobrescrever arquivos ignorados, atualiza dependências sem cache, reutiliza os modelos válidos e executa os testes. Não redefine senha nem apaga cadastros. Se um comando falhar, não inicie a aplicação até investigar o erro.
+O atualizador sincroniza automaticamente o código da branch `main` com `origin/main`, descartando alterações e commits locais da branch. Não executa `git clean`, não reinstala o ambiente virtual e não apaga a pasta de dados padrão. Atualiza dependências sem cache, verifica os modelos e executa os testes. Não inicie se ocorrer uma falha.
 
-Se ainda estiver usando a versão antiga do atualizador e ela bloquear arquivos gerados, pare o sistema, confira `git status --short` e, se não houver alterações rastreadas, execute `git fetch --no-tags origin main` e `git merge --ff-only --no-overwrite-ignore FETCH_HEAD` antes de `bash atualizar.sh`. Não use reset ou clean para atualizar.
+Para substituir uma versão antiga do atualizador, execute uma única vez, na branch main:
+
+```bash
+git fetch origin main
+git reset --hard origin/main
+bash atualizar.sh
+```
+
+Depois, basta executar `bash atualizar.sh`.
 
 Preserve o banco e as chaves em `~/.local/share/fechadura-digital`. Para voltar a executar um serviço systemd previamente configurado, use o comando de inicialização do serviço em vez de `bash iniciar.sh`.
 

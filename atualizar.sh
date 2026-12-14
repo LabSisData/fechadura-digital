@@ -4,7 +4,7 @@ set -euo pipefail
 # O bloco completo é lido antes de atualizar o próprio script.
 {
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-trap 'echo "Atualização interrompida. Nenhum reset ou limpeza de arquivos locais foi executado. Não inicie até corrigir a falha." >&2' ERR
+trap 'echo "Atualização interrompida. Não inicie até corrigir a falha. O código rastreado pode já ter sido sincronizado." >&2' ERR
 
 if [[ $EUID -eq 0 ]]; then
     echo "Execute com seu usuário normal, sem sudo." >&2
@@ -29,22 +29,11 @@ if [[ "$(git branch --show-current)" != main ]]; then
     echo "A atualização exige a branch main. Confira git branch --show-current." >&2
     exit 1
 fi
-# Arquivos não rastreados não bloqueiam uma atualização sem conflitos.
-# Alterações em código rastreado não são descartadas nem guardadas no Git automaticamente.
-if ! git diff --quiet -- || ! git diff --cached --quiet --; then
-    echo "Existem alterações em arquivos rastreados. Revise as alterações abaixo; nada foi apagado." >&2
-    git status --short --untracked-files=no
-    exit 1
-fi
-
-echo "[1/4] Verificando atualização..."
-git fetch --no-tags origin main
-if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
-    echo "A main local divergiu ou contém commits não publicados. Nenhum arquivo foi alterado." >&2
-    exit 1
-fi
-# Protege inclusive arquivos ignorados que coincidam com novos caminhos rastreados.
-git merge --ff-only --no-overwrite-ignore FETCH_HEAD
+echo "[1/4] Sincronizando com a main do GitHub..."
+git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+# Este equipamento é uma instalação de execução: o código oficial prevalece.
+# Não use git clean: mantenha modelos, ambiente virtual e demais arquivos locais.
+git reset --hard origin/main
 
 echo "[2/4] Atualizando dependências sem cache..."
 .venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
@@ -60,7 +49,7 @@ echo "[4/4] Executando testes..."
 .venv/bin/python -m compileall -q lockapp scripts tests
 .venv/bin/python -m unittest discover -s tests -v
 echo "Atualização concluída: $(git rev-parse --short HEAD)"
-echo "Cadastros, senha, chaves e arquivos locais não foram removidos."
+echo "A pasta de dados padrão não foi alterada. O código rastreado foi sincronizado com o GitHub."
 echo "Para iniciar manualmente: bash iniciar.sh"
 df -h .
 }
