@@ -4,6 +4,27 @@ Tutorial de instalação e uso no Orange Pi 3 LTS, com três scripts na raiz do 
 
 > O software pode ser instalado e iniciado no equipamento. A liberação física de uma porta ainda não foi homologada. Os scripts executam o protótipo em simulação.
 
+## Integração FaceAI V3 (em validação)
+
+O serviço usa uma única captura, YuNet/SFace e SQLite criptografado já existentes.
+O FaceAI acrescenta dois modelos MiniFASNet, janela temporal de cinco amostras,
+variação de imagem e motor Gate. A câmera deve observar uma cena sem rostos
+por pelo menos 1,5 s após início, alterações ou falha. Reconhecimento contínuo
+independe do navegador; sem evidência válida, não há autorização. Cadastros
+exigem vivacidade por amostra. O mínimo efetivo de confirmações é cinco.
+Os modelos são baixados de revisões fixas e verificados por SHA-256.
+
+GPIO direto continua opcional: o serviço inicia em mock. O modo físico exige
+homologação elétrica e configuração explícita de chip, linha, nome e polaridade,
+além do indicador de validação. Não conecte uma fechadura real antes da
+aprovação técnica, da saída de emergência independente e dos testes na placa.
+O Arduino é apenas diagnóstico/demonstração de bancada opcional.
+
+Proveniência: FaceAI `8d105123b2a896dfec0674dd7c1cf70cd8ae3bf3` (módulos anti_spoof, frame_variation e decision).
+O banco existente não é alterado por esta integração. Perfis do FaceAI não são
+importados automaticamente: recadastre sob autorização ou valide uma migração
+separada, com backup e consentimento.
+
 ## 1. Instalação inicial
 
 Use Debian ou Ubuntu ARM64 com Python 3.11 ou 3.12, webcam USB, fonte adequada e acesso à internet. No terminal de um usuário normal:
@@ -123,7 +144,7 @@ Siga o [roteiro de validação](docs/VALIDACAO.md) com o responsável técnico d
 - [ ] Aprovar tratamento, acesso, retenção e exclusão dos dados biométricos conforme a LGPD.
 - [ ] Registrar os resultados e obter autorização para implantação física.
 
-A instalação elétrica e a liberação para uso real devem ser conduzidas pelo responsável técnico. Detecção de vivacidade e segundo fator ainda não estão implementados; portanto, não conecte o protótipo a uma porta real nesta versão.
+A instalação elétrica e a liberação para uso real devem ser conduzidas pelo responsável técnico. A detecção passiva de vivacidade foi integrada, mas não homologada; o segundo fator ainda não está implementado. Não conecte o protótipo a uma porta real nesta versão.
 
 ## Referências
 

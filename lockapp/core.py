@@ -18,6 +18,9 @@ import numpy as np
 from cryptography.fernet import Fernet
 
 from .diagnostics import FrameMetrics
+from .anti_spoof import AntiSpoofEngine
+from .decision import State
+from .evidence import Evidence
 from .serial_diagnostics import test_bench_relay
 
 LOG = logging.getLogger(__name__)
@@ -238,7 +241,7 @@ class Store:
 
 class Relay:
     """Nunca energiza no início. GPIO real somente por opção explícita no ambiente."""
-    def __init__(self, mode="mock", chip="/dev/gpiochip1", offset=114, expected_name="PD18"):
+    def __init__(self, mode="mock", chip="/dev/gpiochip1", offset=114, expected_name="PD18", active_low=True):
         self.lock = threading.RLock()
         self.request = None
         self.until = 0.0
@@ -261,7 +264,7 @@ class Relay:
             self.request = gpiod.request_lines(
                 chip, consumer="fechadura-digital",
                 config={self.offset: gpiod.LineSettings(
-                    direction=Direction.OUTPUT, active_low=True,
+                    direction=Direction.OUTPUT, active_low=active_low,
                     output_value=Value.INACTIVE)})
         else:
             raise ValueError("LOCK_RELAY_MODE deve ser mock ou gpio")
@@ -319,10 +322,8 @@ class Vision:
         self.stop = threading.Event()
         self.thread = None
         self.templates = []
-        self._subject = None
-        self._count = 0
-        self._latched = False
-        self._last_face = 0
+        self.evidence = Evidence()
+        self.antispoof = None
         self._last_unlock = -1e12
         self._face_bench_deadline = 0.0
         self._face_bench_running = False
@@ -335,8 +336,7 @@ class Vision:
         with self.mu:
             self.templates = templates
             self.all_templates = all_templates
-            self._subject = None
-            self._count = 0
+            self.evidence.invalidate()
 
     def start(self):
         if self.thread is not None:
@@ -344,6 +344,7 @@ class Vision:
         for name in MODEL_FILES:
             if not (self.model_dir / name).is_file():
                 raise RuntimeError("Modelo ausente: " + name + ". Execute download_models.py")
+        self.antispoof = AntiSpoofEngine(model_dir=self.model_dir / "antispoof")
         self.thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self.thread.start()
 
@@ -357,6 +358,7 @@ class Vision:
             if any(p["name"].casefold() == name.casefold() for p in self.store.list_people()):
                 raise ValueError("Nome já cadastrado")
             self.cancel_face_bench()
+            self.evidence.invalidate()
             self.enroll = {"name": name, "samples": [], "next": 0.0,
                            "deadline": time.monotonic() + 40}
             self.enroll_result = "Aguarde: posicione um rosto diante da câmera"
@@ -370,7 +372,7 @@ class Vision:
                 raise ValueError("Aguarde o término da operação em andamento.")
             self._face_bench_deadline = time.monotonic() + 60
             self._face_bench_status = "Aguardando um reconhecimento autorizado (60 s)."
-            self._subject, self._count = None, 0
+            self.evidence.invalidate()
 
     def cancel_face_bench(self):
         with self.mu:
@@ -408,6 +410,9 @@ class Vision:
     def _run(self):
         cap = None
         last_open_attempt = 0
+        previous_frame = None
+        last_unique = time.monotonic()
+        previous_access = None
         try:
             cv2.setNumThreads(1)
             detector = cv2.FaceDetectorYN.create(
@@ -417,6 +422,10 @@ class Vision:
                 self.relay.tick()
                 settings = self.store.settings()
                 cc = settings["camera"]
+                if previous_access != settings["access"]:
+                    with self.mu:
+                        self.evidence.invalidate()
+                    previous_access = dict(settings["access"])
                 if self.restart.is_set():
                     self.cancel_face_bench()
                     self.restart.clear()
@@ -426,7 +435,10 @@ class Vision:
                         cap = None
                     self._next_preview_at = 0.0
                     with self.mu:
-                        self._subject, self._count, self._latched = None, 0, False
+                        self.evidence.invalidate()
+                        self.jpeg = None
+                    previous_frame = None
+                    self.relay.off()
                 if cap is None:
                     if time.monotonic() - last_open_attempt < 2:
                         self.stop.wait(0.1)
@@ -452,48 +464,82 @@ class Vision:
                     self.relay.off()
                     with self.mu:
                         self.status = "Falha de captura: reconectando câmera"
+                        self.evidence.invalidate()
+                        self.jpeg = None
+                    previous_frame = None
                     continue
                 analysis_started = time.monotonic()
+                if previous_frame is not None and np.array_equal(previous_frame, frame):
+                    with self.mu:
+                        self.evidence.invalidate()
+                        self.status = 'Quadro repetido: acesso bloqueado'
+                        self.jpeg = None
+                    self.relay.off()
+                    if analysis_started - last_unique > 2:
+                        cap.release()
+                        cap = None
+                        previous_frame = None
+                        self.metrics.reset('reconnecting')
+                    self.stop.wait(.05)
+                    continue
+                previous_frame = frame.copy()
+                last_unique = analysis_started
                 if cc["flip"]:
                     frame = cv2.flip(frame, 1)
                 view = frame if frame.shape[:2] == (240, 320) else cv2.resize(frame, (320, 240))
+                if cv2.mean(cv2.cvtColor(view, cv2.COLOR_BGR2GRAY))[0] < 30:
+                    with self.mu:
+                        self.evidence.invalidate()
+                        self.status = 'Iluminação insuficiente'
+                    self.relay.off()
+                    self._publish_preview(frame, analysis_started)
+                    continue
                 _, faces = detector.detect(view)
                 faces = [] if faces is None else faces
-                now = time.monotonic()
+                now = analysis_started
                 with self.mu:
                     enrolling = self.enroll is not None
                 if len(faces) != 1:
                     with self.mu:
-                        self._subject, self._count = None, 0
+                        if len(faces) == 0 and not enrolling:
+                            self.evidence.empty(now)
+                        else:
+                            self.evidence.invalidate()
                         self.status = ("Procurando rostos" if len(faces) == 0
                                        else "Uma pessoa por vez")
-                        if len(faces) > 1:
-                            self._last_face = now
-                        if len(faces) == 0 and now - self._last_face > 2:
-                            self._latched = False
                         if self.enroll and now > self.enroll["deadline"]:
                             self.enroll = None
                             self.enroll_result = "Tempo de cadastro esgotado"
                 else:
                     face = faces[0]
-                    self._last_face = now
                     # Não identificar rostos pequenos: baixa qualidade eleva falso positivo.
-                    if face[2] < 70 or face[3] < 70:
+                    if face[2] < 80 or face[3] < 80:
                         with self.mu:
-                            self._subject, self._count = None, 0
+                            self.evidence.reject(now)
                             self.status = "Aproxime o rosto da câmera"
                     else:
                         aligned = recognizer.alignCrop(view, face)
                         vector = normalized(recognizer.feature(aligned))
                         x, y, w, h = [int(v) for v in face[:4]]
                         scale_x, scale_y = frame.shape[1] / 320, frame.shape[0] / 240
+                        evidence_frame = view.copy()
                         cv2.rectangle(frame, (int(x*scale_x), int(y*scale_y)),
                                       (int((x+w)*scale_x), int((y+h)*scale_y)),
                                       (200, 220, 200), 2)
                         if enrolling:
-                            self._do_enroll(vector, now, settings["access"]["min_score"])
+                            with self.mu:
+                                self.evidence.invalidate()
+                            prediction = self.antispoof.analyze(evidence_frame, face)
+                            if prediction.get("state") == "live":
+                                self._do_enroll(vector, now, settings["access"]["min_score"])
+                            else:
+                                with self.mu:
+                                    self.status = "Cadastro: vivacidade não confirmada"
+                                    if self.enroll and now > self.enroll["deadline"]:
+                                        self.enroll = None
+                                        self.enroll_result = "Tempo de cadastro esgotado"
                         else:
-                            self._recognize(vector, now, settings["access"])
+                            self._recognize(vector, now, settings["access"], evidence_frame, face)
                 analysis_finished = time.monotonic()
                 self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000)
                 self._publish_preview(frame, analysis_finished)
@@ -505,6 +551,9 @@ class Vision:
                 self.status = "Falha interna: acesso bloqueado"
         finally:
             self.cancel_face_bench()
+            with self.mu:
+                self.evidence.invalidate()
+                self.jpeg = None
             if self.stop.is_set():
                 self.metrics.reset("stopped")
             if cap:
@@ -528,6 +577,11 @@ class Vision:
                     self.enroll_result = "Rosto já pertence a outra pessoa cadastrada"
                     self.status = self.enroll_result
                     return
+            if req["samples"] and float(np.dot(vector, req["samples"][0])) < .46:
+                self.enroll = None
+                self.enroll_result = "Cadastro interrompido: identidade inconsistente"
+                self.status = self.enroll_result
+                return
             req["samples"].append(vector)
             req["next"] = now + 0.6
             self.status = f"Cadastrando: amostra {len(req['samples'])}/5"
@@ -543,7 +597,7 @@ class Vision:
                 finally:
                     self.enroll = None
 
-    def _recognize(self, vector, now, access):
+    def _recognize(self, vector, now, access, frame=None, face=None):
         bench_requested = False
         with self.mu:
             self._expire_face_bench(now)
@@ -554,29 +608,39 @@ class Vision:
             if not scored or scored[0][0] < access["min_score"] or (
                 len(scored) > 1 and scored[0][0] - scored[1][0] < 0.06
             ):
-                self._subject, self._count = None, 0
+                self.evidence.reject(now)
                 self.status = "Rosto não autorizado"
                 return
             _, ident, name = scored[0]
-            if self._subject != ident:
-                self._subject, self._count = ident, 0
-            self._count += 1
-            self.status = "Identificando " + name if self._count < access["confirm_frames"] else (
-                ("Identidade autorizada (simulação): " if self.relay.mode == "mock"
-                 else "Acesso permitido: ") + name)
-            if (self._count >= access["confirm_frames"] and not self._latched
-                    and now - self._last_unlock >= access["cooldown_seconds"]
-                    and self.enroll is None):
-                # Evitar permissão revogada durante a sequência de frames.
-                if not any(p["id"] == ident and p["enabled"] for p in self.store.list_people()):
-                    self._subject, self._count = None, 0
-                    self.status = "Permissão revogada"
-                    return
-                self.relay.pulse(access["pulse_seconds"])
-                self.store.audit(
-                    "access_granted" if self.relay.mode == "gpio" else "access_simulated", ident)
+            if frame is None or face is None or self.antispoof is None:
+                self.evidence.reject(now)
+                self.status = "Vivacidade indisponível: acesso bloqueado"
+                return
+            ready = (now - self._last_unlock >= access["cooldown_seconds"]
+                     and self.enroll is None and not self.stop.is_set()
+                     and not self.restart.is_set())
+            state = self.evidence.evaluate(ident, frame, face, now, access,
+                                           self.antispoof, ready)
+            self.status = state.value
+            if state == State.GRANT:
+                # Serializa a decisão final com alterações de autorização do SQLite.
+                with self.store.lock:
+                    if (self.stop.is_set() or self.restart.is_set() or self.enroll is not None
+                            or self.store.settings()["access"] != access
+                            or not any(p["id"] == ident and p["enabled"]
+                                       for p in self.store.list_people())):
+                        self.evidence.invalidate()
+                        self.status = "Permissão ou configuração alterada"
+                        return
+                    if self.relay.mode == "gpio" and not .1 <= access["pulse_seconds"] <= 2:
+                        self.status = "Duração física inválida: acesso bloqueado"
+                        return
+                    self.relay.pulse(access["pulse_seconds"])
+                    self.store.audit(
+                        "access_granted" if self.relay.mode == "gpio" else "access_simulated", ident)
                 self._last_unlock = now
-                self._latched = True
+                self.status = ("Identidade autorizada (simulação): " if self.relay.mode == "mock"
+                               else "Acesso permitido: ") + name
                 if (self._face_bench_deadline and self.relay.mode == "mock"
                         and not self.stop.is_set() and not self.restart.is_set()):
                     self._face_bench_deadline = 0.0
