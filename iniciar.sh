@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+case "${1:-}" in
+    --bancada-v1)
+        [[ $# -eq 1 ]] || { echo "Uso: bash iniciar.sh [--bancada-v1]" >&2; exit 2; }
+        export LOCK_RELAY_MODE=arduino-physical LOCK_SERIAL_PROTOCOL=v1 LOCK_LEGACY_BENCH=1 LOCK_BENCH=1
+        export LOCK_SERIAL_PORT="${LOCK_SERIAL_PORT:-/dev/ttyUSB0}"
+        echo "Bancada V1: mantenha a fechadura desconectada do relé."
+        ;;
+    "")
+        [[ $# -eq 0 ]] || exit 2
+        ;;
+    *) echo "Uso: bash iniciar.sh [--bancada-v1]" >&2; exit 2 ;;
+esac
 
 if [[ $EUID -eq 0 ]]; then
     echo "Execute com seu usuário normal, sem sudo." >&2

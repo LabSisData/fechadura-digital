@@ -4,6 +4,11 @@ set -euo pipefail
 # O bloco completo é lido antes de atualizar o próprio script.
 {
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+case "${1:-}" in
+    --iniciar-bancada-v1) [[ $# -eq 1 ]] || exit 2; start_bench=1 ;;
+    "") [[ $# -eq 0 ]] || exit 2; start_bench=0 ;;
+    *) echo "Uso: bash atualizar.sh [--iniciar-bancada-v1]" >&2; exit 2 ;;
+esac
 trap 'echo "Atualização interrompida. Não inicie até corrigir a falha. O código rastreado pode já ter sido sincronizado." >&2' ERR
 
 if [[ $EUID -eq 0 ]]; then
@@ -37,7 +42,8 @@ previous_commit="$(git rev-parse HEAD)"
 git reset --hard origin/main
 printf '%s\n' "$previous_commit" > .git/fechadura-previous-commit
 
-echo "[2/4] Atualizando dependências sem cache..."
+echo "[2/4] Atualizando pip e dependências sem cache..."
+.venv/bin/python -m pip install --no-cache-dir --upgrade pip
 .venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 .venv/bin/python -m pip check
 
@@ -51,4 +57,10 @@ echo "Atualização concluída: $(git rev-parse --short HEAD)"
 echo "A pasta de dados padrão não foi alterada. O código rastreado foi sincronizado com o GitHub."
 echo "Para iniciar manualmente: bash iniciar.sh"
 df -h .
+if [[ "$start_bench" == 1 ]]; then
+    # Release the updater lock before the launcher acquires it.
+    flock -u 9
+    exec 9>&-
+    exec bash iniciar.sh --bancada-v1
+fi
 }

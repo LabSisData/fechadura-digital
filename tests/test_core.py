@@ -71,6 +71,29 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.set_access(dict(values, min_score=0.2))
 
+    def test_fast_cooldown_bounds_and_migration(self):
+        self.assertEqual(self.store.settings()["access"]["cooldown_seconds"], .2)
+        access = self.store.settings()["access"]
+        with self.assertRaises(ValueError):
+            self.store.set_access(dict(access, cooldown_seconds=.1))
+        self.store.set_access(dict(access, cooldown_seconds=.5))
+        self.assertEqual(self.store.settings()["access"]["cooldown_seconds"], .5)
+        # Reproduce an existing installation with the old default.
+        self.store.set_access(dict(access, cooldown_seconds=15))
+        with self.store.lock, self.store.db:
+            self.store.db.execute("DELETE FROM meta WHERE key='cooldown_default_v2'")
+        reopened = Store(self.store.folder)
+        try:
+            self.assertEqual(reopened.settings()["access"]["cooldown_seconds"], .2)
+            reopened.set_access(dict(access, cooldown_seconds=15))
+        finally:
+            reopened.db.close()
+        again = Store(self.store.folder)
+        try:
+            self.assertEqual(again.settings()["access"]["cooldown_seconds"], 15)
+        finally:
+            again.db.close()
+
     def test_operation_mode_persists_and_never_selects_gpio(self):
         self.assertIsNone(self.store.operation_mode())
         self.assertEqual(self.store.resolve_operation_mode("mock", ""), "mock")

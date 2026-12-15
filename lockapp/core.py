@@ -30,7 +30,7 @@ LOG = logging.getLogger(__name__)
 DEFAULTS = {
     "camera": {"device": 0, "width": 640, "height": 480, "fps": 20, "flip": False},
     "access": {"min_score": 0.58, "confirm_frames": 5, "pulse_seconds": 1.5,
-               "cooldown_seconds": 15},
+               "cooldown_seconds": 0.2},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
 
@@ -137,6 +137,13 @@ class Store:
             self.db.execute("DELETE FROM audit WHERE at < ?", (int(time.time()) - 7 * 86400,))
             if self._meta("settings") is None:
                 self._set_meta("settings", json.dumps(DEFAULTS))
+            # One-time migration of the former default, preserving custom settings.
+            if self._meta("cooldown_default_v2") is None:
+                settings = json.loads(self._meta("settings"))
+                if settings["access"]["cooldown_seconds"] == 15:
+                    settings["access"]["cooldown_seconds"] = DEFAULTS["access"]["cooldown_seconds"]
+                    self._set_meta("settings", json.dumps(settings))
+                self._set_meta("cooldown_default_v2", "1")
 
     def _meta(self, key):
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -224,12 +231,12 @@ class Store:
             "min_score": float(values["min_score"]),
             "confirm_frames": int(values["confirm_frames"]),
             "pulse_seconds": float(values["pulse_seconds"]),
-            "cooldown_seconds": int(values["cooldown_seconds"]),
+            "cooldown_seconds": float(values["cooldown_seconds"]),
         }
         if not (0.55 <= access["min_score"] <= 0.85 and
                 5 <= access["confirm_frames"] <= 12 and
                 0.5 <= access["pulse_seconds"] <= 2.0 and
-                5 <= access["cooldown_seconds"] <= 120):
+                .2 <= access["cooldown_seconds"] <= 120):
             raise ValueError("Limites de segurança inválidos")
         with self.lock, self.db:
             current = self.settings()

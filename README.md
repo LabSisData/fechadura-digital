@@ -143,3 +143,21 @@ Consulte [a política de dados](docs/POLITICA_DADOS.md). O CI inclui auditoria d
 dependências; uma execução verde não é uma revisão de segurança completa.
 
 O CI exige 95% de cobertura combinada nos módulos críticos de decisão, evidência, captura e transporte serial; a cobertura geral é reportada separadamente.
+
+## Inicialização rápida e intervalo entre autorizações
+
+O intervalo padrão adicional após uma autorização é 0,2 s (mínimo 0,2 s).
+A migração substitui uma única vez o padrão antigo de 15 s, preservando outros
+valores configurados. A cena livre de 1,5 s, a vivacidade e as cinco confirmações
+continuam obrigatórias; a duração do pulso não muda.
+
+Para atualizar e iniciar com o firmware V1 exclusivamente em bancada isolada,
+com a fechadura desconectada do relé:
+
+```bash
+bash atualizar.sh --iniciar-bancada-v1
+```
+
+O script atualiza o pip, dependências, modelos e executa testes antes de iniciar.
+Se algum passo falhar, não inicia. Para somente iniciar a bancada: `bash iniciar.sh --bancada-v1`.
+O modo V2 autenticado continua sendo o padrão para operação física aprovada.
