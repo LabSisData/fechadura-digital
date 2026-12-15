@@ -251,6 +251,9 @@
           {% for key, label in [
             ('cpu_percent', 'CPU do sistema'), ('memory_percent', 'RAM do sistema'),
             ('temperature_c', 'Temperatura CPU/SoC'), ('analysis_fps', 'FPS de análise'),
+            ('detection_ms', 'Detecção facial'), ('identity_ms', 'Embedding facial'),
+            ('decision_ms', 'Decisão / vivacidade'), ('capture_age_ms', 'Idade do quadro'),
+            ('dropped_frames', 'Quadros descartados'), ('arduino_state', 'Arduino USB'),
             ('analysis_ms', 'Tempo médio de análise por quadro'), ('camera_state', 'Estado da captura'),
             ('uptime_seconds', 'Tempo do serviço')] %}
           <div><dt>{{ label }}</dt><dd data-diagnostic="{{ key }}">—</dd></div>

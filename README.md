@@ -201,3 +201,16 @@ original da vivacidade e os critérios de confirmação foram preservados.
 OpenCV usa até duas threads por padrão; ajuste localmente com `LOCK_CV_THREADS=1`
 ou `LOCK_CV_THREADS=4` e compare FPS, latência e temperatura nos diagnósticos.
 O driver V4L2 pode ignorar o pedido de buffer de um quadro.
+
+
+### Evolução de desempenho e confiabilidade
+
+Captura em thread exclusiva com fila de um único quadro recente. Quadros com atraso
+superior a 250 ms são descartados antes da análise; a janela de autorização mantém
+seu limite de frescor original. Diagnósticos exibem detecção, embedding, decisão,
+idade do quadro, descartes e estado USB. O heartbeat serial consulta PING sem
+acionar o relé; uma falha permanece bloqueada até reiniciar o serviço. Não são
+repetidos comandos de abertura. Para experimentar MJPEG, use LOCK_CAMERA_MJPEG=1
+somente após comparar desempenho e qualidade da câmera.
+A senha alterada invalida sessões administrativas antigas. A atualização registra
+o commit anterior em .git/fechadura-previous-commit para rollback manual controlado.

@@ -56,4 +56,8 @@ if ! id -nG | tr ' ' '\n' | grep -qx video; then
     sudo usermod -aG video "$(id -un)"
     echo "Saia e entre novamente na sessão para aplicar o grupo video."
 fi
+if getent group dialout >/dev/null && ! id -nG | tr ' ' '\n' | grep -qx dialout; then
+    sudo usermod -aG dialout "$(id -un)"
+    echo "Saia e entre novamente na sessão para aplicar o grupo dialout."
+fi
 echo "Instalação concluída. Para executar: bash iniciar.sh"

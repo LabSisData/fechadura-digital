@@ -19,6 +19,9 @@ class ArduinoRelay:
         self.until = 0.0
         self.faulted = False
         self.closed = False
+        self.last_ok = None
+        self.monitor_stop = threading.Event()
+        self.monitor = None
         if not port.startswith(("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
             raise ArduinoRelayError("Porta USB serial inválida")
         if serial_factory is None:
@@ -44,16 +47,48 @@ class ArduinoRelay:
             reply = self.serial.read_until(b"\n", size=64)
             if reply not in ((expected + "\n").encode(), (expected + "\r\n").encode()):
                 raise ArduinoRelayError("Resposta serial ausente ou inesperada")
+            self.last_ok = time.monotonic()
         except Exception as exc:
             self.faulted = True
             raise ArduinoRelayError("Falha Arduino; sem repetição automática") from exc
 
-    def pulse(self, seconds):
-        # O firmware fixa o pulso em 500 ms, independente do valor de simulação.
-        with self.lock:
+    def pulse(self, seconds, deadline=None):
+        # Não espera por um heartbeat: uma autorização atrasada não é reutilizada.
+        if not self.lock.acquire(blocking=False):
+            raise ArduinoRelayError("Arduino ocupado")
+        try:
             if self.closed or self.faulted:
                 raise ArduinoRelayError("Arduino indisponível; reinicialização necessária")
+            if deadline is not None and time.monotonic() > deadline:
+                raise ArduinoRelayError("Autorização expirada")
             self._exchange("PULSE 500", "PULSE_OK")
+        finally:
+            self.lock.release()
+
+    def start_monitor(self):
+        if self.monitor is not None:
+            return
+        self.monitor = threading.Thread(target=self._monitor, name="arduino-health", daemon=True)
+        self.monitor.start()
+
+    def _monitor(self):
+        while not self.monitor_stop.wait(5):
+            if not self.lock.acquire(blocking=False):
+                continue
+            try:
+                if self.closed or self.faulted:
+                    return
+                if self.last_ok is not None and time.monotonic() - self.last_ok < 5:
+                    continue
+                self._exchange("PING", "LOCK_V1")
+            except ArduinoRelayError:
+                LOG.error("Arduino desconectado ou sem resposta; acionamento bloqueado")
+                return
+            finally:
+                self.lock.release()
+
+    def health(self):
+        return {"arduino_state": "closed" if self.closed else ("fault" if self.faulted else "connected")}
 
     def tick(self):
         # A temporização e o desligamento pertencem ao microcontrolador.
@@ -65,6 +100,7 @@ class ArduinoRelay:
         pass
 
     def close(self):
+        self.monitor_stop.set()
         with self.lock:
             if self.closed:
                 return

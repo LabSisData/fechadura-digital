@@ -63,13 +63,14 @@ if (diagnosticsPanel) {
   let timer;
   function displayValue(key, value) {
     if (key === "camera_state") return cameraStates[value] || "—";
+    if (key === "arduino_state") return ({connected: "Conectado", fault: "Falha — reinicie", closed: "Encerrado", not_configured: "Não configurado"})[value] || "—";
     if (typeof value !== "number" || !Number.isFinite(value)) return "—";
     if (key === "uptime_seconds") {
       const hours = Math.floor(value / 3600);
       const minutes = Math.floor(value % 3600 / 60);
       return hours + "h " + minutes + "min";
     }
-    const units = {cpu_percent: "%", memory_percent: "%", temperature_c: "°C", analysis_fps: "FPS", analysis_ms: "ms"};
+    const units = {cpu_percent: "%", memory_percent: "%", temperature_c: "°C", analysis_fps: "FPS", analysis_ms: "ms", detection_ms: "ms", identity_ms: "ms", decision_ms: "ms", capture_age_ms: "ms", dropped_frames: "quadros"};
     return value.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " " + units[key];
   }
   async function refreshDiagnostics() {

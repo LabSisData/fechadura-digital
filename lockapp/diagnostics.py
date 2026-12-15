@@ -16,9 +16,9 @@ class FrameMetrics:
             self.samples.clear()
             self.state = state
 
-    def record(self, now, elapsed_ms):
+    def record(self, now, elapsed_ms, **stages):
         with self.lock:
-            self.samples.append((now, elapsed_ms))
+            self.samples.append((now, elapsed_ms, stages))
             self.state = "active"
 
     def snapshot(self, now=None):
@@ -33,7 +33,12 @@ class FrameMetrics:
             latency = round(sum(s[1] for s in samples) / len(samples), 1)
             if len(samples) > 1 and samples[-1][0] > samples[0][0]:
                 fps = round((len(samples) - 1) / (samples[-1][0] - samples[0][0]), 1)
-        return {"camera_state": state, "analysis_fps": fps, "analysis_ms": latency}
+        result = {"camera_state": state, "analysis_fps": fps, "analysis_ms": latency}
+        for key in ("detection_ms", "identity_ms", "decision_ms", "capture_age_ms"):
+            values = [s[2][key] for s in samples if s[2].get(key) is not None]
+            result[key] = round(sum(values) / len(values), 1) if values and state == "active" else None
+        result["dropped_frames"] = samples[-1][2].get("dropped_frames") if samples and state == "active" else None
+        return result
 
 
 class SystemMetrics:

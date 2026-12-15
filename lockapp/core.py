@@ -23,15 +23,16 @@ from .decision import State
 from .evidence import Evidence
 from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
 from .arduino_relay import ArduinoRelayError
+from .capture import CameraCapture
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
-    "camera": {"device": 0, "width": 640, "height": 480, "fps": 12, "flip": False},
+    "camera": {"device": 0, "width": 640, "height": 480, "fps": 20, "flip": False},
     "access": {"min_score": 0.58, "confirm_frames": 5, "pulse_seconds": 1.5,
                "cooldown_seconds": 15},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
-# Cap JPEG encoding at 12 FPS; facial analysis has its own cadence.
+# Preview follows the analyzed frames, capped at 12 FPS to limit CPU usage.
 PREVIEW_INTERVAL = 1 / 12
 
 
@@ -107,6 +108,7 @@ class Store:
         self.db = sqlite3.connect(self.folder / "lock.sqlite3", check_same_thread=False)
         os.chmod(self.folder / "lock.sqlite3", 0o600)
         self.db.row_factory = sqlite3.Row
+        self._settings_cache = None
         with self.lock, self.db:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("""CREATE TABLE IF NOT EXISTS meta (
@@ -118,6 +120,8 @@ class Store:
             self.db.execute("""CREATE TABLE IF NOT EXISTS audit (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL,
                 event TEXT NOT NULL, person_id TEXT)""")
+            self.db.execute("CREATE INDEX IF NOT EXISTS audit_at_idx ON audit(at)")
+            self.db.execute("CREATE INDEX IF NOT EXISTS audit_event_at_idx ON audit(event, at)")
             self.db.execute("DELETE FROM audit WHERE at < ?", (int(time.time()) - 7 * 86400,))
             if self._meta("settings") is None:
                 self._set_meta("settings", json.dumps(DEFAULTS))
@@ -143,11 +147,24 @@ class Store:
     def verify_password(self, password):
         with self.lock:
             encoded = self._meta("admin_password")
-        return bool(encoded and check_password(password, encoded))
+        return bool(encoded and len(password) <= 256 and check_password(password, encoded))
+
+    def session_version(self):
+        with self.lock:
+            encoded = self._meta("admin_password") or ""
+            return hmac.new(self.session_key, encoded.encode(), hashlib.sha256).hexdigest()
+
+    def is_enabled(self, person_id):
+        with self.lock:
+            return self.db.execute(
+                "SELECT 1 FROM persons WHERE id=? AND enabled=1", (person_id,)
+            ).fetchone() is not None
 
     def settings(self):
         with self.lock:
-            return json.loads(self._meta("settings"))
+            if self._settings_cache is None:
+                self._settings_cache = json.loads(self._meta("settings"))
+            return {key: dict(value) for key, value in self._settings_cache.items()}
 
     def operation_mode(self):
         with self.lock:
@@ -186,6 +203,7 @@ class Store:
             current = self.settings()
             current["camera"] = camera
             self._set_meta("settings", json.dumps(current))
+            self._settings_cache = None
 
     def set_access(self, values):
         access = {
@@ -203,6 +221,7 @@ class Store:
             current = self.settings()
             current["access"] = access
             self._set_meta("settings", json.dumps(current))
+            self._settings_cache = None
 
     def list_people(self):
         with self.lock:
@@ -509,7 +528,7 @@ class Vision:
                     self.restart.clear()
                     self.metrics.reset("reconnecting")
                     if cap:
-                        cap.release()
+                        cap.close()
                         cap = None
                     self._next_preview_at = 0.0
                     with self.mu:
@@ -522,25 +541,12 @@ class Vision:
                         self.stop.wait(0.1)
                         continue
                     last_open_attempt = time.monotonic()
-                    cap = cv2.VideoCapture(cc["device"], cv2.CAP_V4L2)
-                    if not cap.isOpened():
-                        self.metrics.reset("unavailable")
-                        cap.release()
-                        cap = None
-                        with self.mu:
-                            self.status = "Câmera indisponível: verifique /dev/video*"
-                            self._enroll_hint("Câmera indisponível. Verifique a conexão.")
-                        continue
-                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
-                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
-                    cap.set(cv2.CAP_PROP_FPS, cc["fps"])
-                    # Nem todos os drivers V4L2 aceitam esta configuração.
-                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                    cap = CameraCapture(cc, mjpeg=os.getenv("LOCK_CAMERA_MJPEG") == "1")
                 cycle_started = time.monotonic()
-                ok, frame = cap.read()
-                if not ok:
+                sample = cap.read()
+                if sample is None:
                     self.metrics.reset("reconnecting")
-                    cap.release()
+                    cap.close()
                     cap = None
                     self.relay.off()
                     with self.mu:
@@ -550,7 +556,15 @@ class Vision:
                         self.jpeg = None
                     previous_frame = None
                     continue
+                frame, captured = sample
                 analysis_started = time.monotonic()
+                if analysis_started - captured > .25:
+                    with self.mu:
+                        self.evidence.invalidate()
+                        self.jpeg = None
+                        self.status = "Quadro atrasado: acesso bloqueado"
+                    self.relay.off()
+                    continue
                 if previous_frame is not None and np.array_equal(previous_frame, frame):
                     with self.mu:
                         self.evidence.invalidate()
@@ -559,7 +573,7 @@ class Vision:
                         self.jpeg = None
                     self.relay.off()
                     if analysis_started - last_unique > 2:
-                        cap.release()
+                        cap.close()
                         cap = None
                         previous_frame = None
                         self.metrics.reset('reconnecting')
@@ -580,9 +594,13 @@ class Vision:
                     self.relay.off()
                     self._publish_preview(frame, analysis_started)
                     continue
+                detection_started = time.monotonic()
                 _, faces = detector.detect(view)
+                detection_ms = (time.monotonic() - detection_started) * 1000
                 faces = [] if faces is None else faces
-                now = analysis_started
+                now = captured
+                identity_ms = None
+                decision_ms = None
                 preview_face = None
                 with self.mu:
                     enrollment = self.enroll
@@ -620,8 +638,10 @@ class Vision:
                                 self.evidence.invalidate()
                                 due = self.enroll is enrollment and now >= enrollment["next"]
                             if due:
+                                identity_started = time.monotonic()
                                 aligned = recognizer.alignCrop(view, face)
                                 vector = normalized(recognizer.feature(aligned))
+                                identity_ms = (time.monotonic() - identity_started) * 1000
                                 try:
                                     prediction = self.antispoof.analyze(frame, evidence_face)
                                 except Exception:
@@ -636,11 +656,19 @@ class Vision:
                                             self._enroll_hint(prediction.get("reason") or
                                                               "Centralize o rosto e ajuste a iluminação.")
                         else:
+                            identity_started = time.monotonic()
                             aligned = recognizer.alignCrop(view, face)
                             vector = normalized(recognizer.feature(aligned))
+                            identity_ms = (time.monotonic() - identity_started) * 1000
+                            decision_started = time.monotonic()
                             self._recognize(vector, now, settings["access"], frame, evidence_face)
+                            decision_ms = (time.monotonic() - decision_started) * 1000
                 analysis_finished = time.monotonic()
-                self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000)
+                self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000,
+                                    detection_ms=detection_ms, identity_ms=identity_ms,
+                                    decision_ms=decision_ms,
+                                    capture_age_ms=(analysis_started - captured) * 1000,
+                                    dropped_frames=cap.mailbox.dropped)
                 if analysis_finished >= self._next_preview_at:
                     preview = frame
                     if preview_face is not None:
@@ -661,9 +689,11 @@ class Vision:
                 self.jpeg = None
             if self.stop.is_set():
                 self.metrics.reset("stopped")
-            if cap:
-                cap.release()
-            self.relay.close()
+            try:
+                if cap:
+                    cap.close()
+            finally:
+                self.relay.close()
 
     def _do_enroll(self, vector, now, threshold):
         with self.mu:
@@ -726,8 +756,7 @@ class Vision:
                 with self.store.lock:
                     if (self.stop.is_set() or self.restart.is_set() or self.enroll is not None
                             or self.store.settings()["access"] != access
-                            or not any(p["id"] == ident and p["enabled"]
-                                       for p in self.store.list_people())):
+                            or not self.store.is_enabled(ident)):
                         self.evidence.invalidate()
                         self.status = "Permissão ou configuração alterada"
                         return
@@ -736,7 +765,10 @@ class Vision:
                         return
                     physical = self.relay.mode in ("gpio", "arduino-physical")
                     try:
-                        self.relay.pulse(access["pulse_seconds"])
+                        if self.relay.mode == "arduino-physical":
+                            self.relay.pulse(access["pulse_seconds"], deadline=now + .75)
+                        else:
+                            self.relay.pulse(access["pulse_seconds"])
                     except ArduinoRelayError:
                         LOG.exception("Comando físico sem confirmação")
                         self.store.audit("access_actuation_failed", ident)

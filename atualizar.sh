@@ -33,7 +33,9 @@ echo "[1/4] Sincronizando com a main do GitHub..."
 git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 # Este equipamento é uma instalação de execução: o código oficial prevalece.
 # Não use git clean: mantenha modelos, ambiente virtual e demais arquivos locais.
+previous_commit="$(git rev-parse HEAD)"
 git reset --hard origin/main
+printf '%s\n' "$previous_commit" > .git/fechadura-previous-commit
 
 echo "[2/4] Atualizando dependências sem cache..."
 .venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt

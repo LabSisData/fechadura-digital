@@ -10,7 +10,7 @@ Esta versão é um protótipo de demonstração local. A integração contínua 
 | Painel administrativo | Implementada |
 | Histórico de eventos | Implementado |
 | Segundo fator | Adiado |
-| Detecção de vivacidade | Adiada |
+| Detecção de vivacidade | Implementada com dois modelos; homologação pendente |
 | Otimização facial | Implementada; desempenho a medir |
 | Diagnósticos | Implementados |
 | Revisão e testes finais | Checklist disponível; validação física pendente |
@@ -61,7 +61,7 @@ Registre também commit, distribuição Linux, versão do Python, resolução e 
 
 - Uma execução verde de CI confirma somente os testes automatizados executados.
 - A precisão biométrica e o desempenho no Orange Pi ainda precisam de avaliação.
-- A detecção de vivacidade e a autenticação adicional foram adiadas; o protótipo não está aprovado para controle de uma porta real.
+- A detecção de vivacidade ainda precisa de validação; a autenticação adicional não foi implementada; o protótipo não está aprovado para controle de uma porta real.
 - A segurança elétrica, a saída de emergência e a proteção de dados devem ser avaliadas pelo responsável técnico antes de qualquer implantação física.
 - Não exponha o serviço local à internet.
 

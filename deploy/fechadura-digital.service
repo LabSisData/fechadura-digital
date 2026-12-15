@@ -17,7 +17,7 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=%h/.local/share/fechadura-digital
-SupplementaryGroups=video
+SupplementaryGroups=video dialout
 # Para hardware, adicione grupo GPIO, acesso ao chip e política de permissão testada.
 
 [Install]

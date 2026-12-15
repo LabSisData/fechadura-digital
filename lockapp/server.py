@@ -4,6 +4,7 @@ from datetime import timedelta
 import secrets
 import os
 import time
+import threading
 from functools import wraps
 
 from flask import (Flask, Response, abort, flash, jsonify, redirect,
@@ -15,6 +16,7 @@ from scripts.diagnostico_serial import check
 from .serial_bench import SERIAL_TEST_LOCK
 
 ATTEMPTS = deque()
+ATTEMPTS_LOCK = threading.Lock()
 
 AUDIT_LABELS = {
     "access_granted": "Comando de liberação registrado",
@@ -77,7 +79,8 @@ def create_app(store, vision):
     def admin_only(view):
         @wraps(view)
         def inner(*args, **kwargs):
-            if not session.get("admin"):
+            if not session.get("admin") or session.get("auth_version") != store.session_version():
+                session.clear()
                 return redirect(url_for("login"))
             return view(*args, **kwargs)
         return inner
@@ -103,7 +106,7 @@ def create_app(store, vision):
     @app.get("/api/status")
     def status():
         state = vision.snapshot()
-        if not session.get("admin"):
+        if not session.get("admin") or session.get("auth_version") != store.session_version():
             for key in ("enrollment", "enrollment_result", "enrollment_state",
                         "enrollment_total", "enrollment_seconds"):
                 state.pop(key, None)
@@ -113,22 +116,26 @@ def create_app(store, vision):
     def login():
         if request.method == "POST":
             now = time.monotonic()
-            while ATTEMPTS and ATTEMPTS[0] < now - 300:
-                ATTEMPTS.popleft()
-            if len(ATTEMPTS) >= 5:
-                flash("Muitas tentativas. Tente novamente em alguns minutos.")
-            elif store.verify_password(request.form.get("password", "")):
-                ATTEMPTS.clear()
-                session.clear()
-                session["admin"] = True
-                session["csrf"] = secrets.token_urlsafe(32)
-                session.permanent = True
-                store.audit("admin_login")
-                return redirect(url_for("settings"))
-            else:
-                ATTEMPTS.append(now)
-                store.audit("login_failed")
-                flash("Senha incorreta")
+            with ATTEMPTS_LOCK:
+                while ATTEMPTS and ATTEMPTS[0] < now - 300:
+                    ATTEMPTS.popleft()
+                if len(ATTEMPTS) >= 5:
+                    flash("Muitas tentativas. Tente novamente em alguns minutos.")
+                else:
+                    # Serialize password verification with password changes.
+                    with store.lock:
+                        if store.verify_password(request.form.get("password", "")):
+                            ATTEMPTS.clear()
+                            session.clear()
+                            session["admin"] = True
+                            session["auth_version"] = store.session_version()
+                            session["csrf"] = secrets.token_urlsafe(32)
+                            session.permanent = True
+                            store.audit("admin_login")
+                            return redirect(url_for("settings"))
+                    ATTEMPTS.append(now)
+                    store.audit("login_failed")
+                    flash("Senha incorreta")
         return render_template("index.html", page="login")
 
     @app.post("/logout")
@@ -202,7 +209,8 @@ def create_app(store, vision):
     @app.get("/api/diagnostics")
     @admin_only
     def diagnostics():
-        return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot()})
+        health = getattr(vision.relay, "health", lambda: {"arduino_state": "not_configured"})
+        return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot(), **health()})
 
     @app.post("/change-password")
     @admin_only
