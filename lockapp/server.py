@@ -18,6 +18,7 @@ ATTEMPTS = deque()
 
 AUDIT_LABELS = {
     "access_granted": "Comando de liberação registrado",
+    "access_actuation_failed": "Falha no acionamento físico: liberação não confirmada",
     "access_simulated": "Liberação simulada",
     "serial_simulation_ok": "Diagnóstico serial após simulação: OK",
     "serial_simulation_failed": "Diagnóstico serial após simulação: falha",

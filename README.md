@@ -18,7 +18,7 @@ GPIO direto continua opcional: o serviço inicia em mock. O modo físico exige
 homologação elétrica e configuração explícita de chip, linha, nome e polaridade,
 além do indicador de validação. Não conecte uma fechadura real antes da
 aprovação técnica, da saída de emergência independente e dos testes na placa.
-O controle usa exclusivamente o GPIO direto do Orange Pi.
+O controle físico também dispõe do modo USB Arduino, sujeito à mesma homologação técnica.
 
 Proveniência: FaceAI `8d105123b2a896dfec0674dd7c1cf70cd8ae3bf3` (módulos anti_spoof, frame_variation e decision).
 O banco existente não é alterado por esta integração. Perfis do FaceAI não são
@@ -173,3 +173,19 @@ Opcionalmente, em bancada isolada e com o atuador desconectado, defina `LOCK_SER
 ### Modo Arduino USB (simulação)
 
 O modo `arduino` é uma opção explícita de simulação que reutiliza a comunicação TESTE/OK após uma autorização facial simulada. Exige uma porta em `LOCK_SERIAL_DIAGNOSTIC_PORT`. Não habilita GPIO nem comandos de acionamento físico. Utilize somente em bancada isolada, com fonte do atuador desligada e fechadura desconectada. O painel e o histórico distinguem diagnóstico serial de abertura física. Sem preferência salva, o modo padrão continua sendo mock; a homologação física permanece pendente.
+
+
+### Arduino USB físico (firmware LSD)
+
+O modo `arduino-physical` é independente do diagnóstico serial simulado. O firmware em
+`arduino/fechadura_digital/fechadura_digital.ino` recebe PING/OFF e PULSE 500 a 9600 baud.
+O programa só envia o pulso após a decisão GRANT e a revalidação da autorização.
+O histórico registra comando de liberação apenas após PULSE_OK; não há sensor de posição da porta.
+Uma falha de comunicação bloqueia novas solicitações até reiniciar o serviço.
+O modo físico não pode ser habilitado pelo navegador. A duração é fixa em 500 ms
+no firmware, independentemente do campo de duração de simulação.
+
+A porta USB deve ser identificada no equipamento; o usuário do serviço precisa de acesso
+ao dispositivo (normalmente grupo dialout). A configuração utiliza LOCK_RELAY_MODE=arduino-physical,
+LOCK_SERIAL_PORT e o indicador LOCK_PHYSICAL_VALIDATED=yes somente após a validação técnica.
+Mantenha a saída de emergência independente e o atuador desconectado durante ensaios.

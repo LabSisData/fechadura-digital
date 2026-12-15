@@ -22,6 +22,7 @@ from .anti_spoof import AntiSpoofEngine
 from .decision import State
 from .evidence import Evidence
 from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
+from .arduino_relay import ArduinoRelayError
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -704,15 +705,23 @@ class Vision:
                     if self.relay.mode == "gpio" and not .1 <= access["pulse_seconds"] <= 2:
                         self.status = "Duração física inválida: acesso bloqueado"
                         return
-                    self.relay.pulse(access["pulse_seconds"])
+                    physical = self.relay.mode in ("gpio", "arduino-physical")
+                    try:
+                        self.relay.pulse(access["pulse_seconds"])
+                    except ArduinoRelayError:
+                        LOG.exception("Comando físico sem confirmação")
+                        self.store.audit("access_actuation_failed", ident)
+                        self.evidence.invalidate()
+                        self.status = "Falha no Arduino: liberação não confirmada"
+                        return
                     self.store.audit(
-                        "access_granted" if self.relay.mode == "gpio" else "access_simulated", ident)
+                        "access_granted" if physical else "access_simulated", ident)
                 self._last_unlock = now
                 if self.relay.mode == "arduino":
                     submit_simulated_probe(self.store, enabled=True)
                 elif self.relay.mode == "mock" and self.store.operation_mode() is None:
                     submit_simulated_probe(self.store)
-                self.status = ("Identidade autorizada (simulação): " if self.relay.mode != "gpio"
+                self.status = ("Identidade autorizada (simulação): " if not physical
                                else "Acesso permitido: ") + name
     def shutdown(self):
         self.stop.set()

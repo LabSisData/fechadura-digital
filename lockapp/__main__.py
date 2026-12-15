@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 import time
 
-from .core import Relay, Store, Vision
+from .core import Relay, Store, Vision, diagnostic_port_valid
+from .arduino_relay import ArduinoRelay
 from .server import create_app
 
 
@@ -57,7 +58,13 @@ def main():
             parser.error("GPIO físico exige homologação e configuração explícita.")
         if os.environ["LOCK_GPIO_ACTIVE_LOW"] not in ("0", "1"):
             parser.error("Polaridade GPIO deve ser 0 ou 1.")
-    relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")
+    if mode == "arduino-physical":
+        port = os.getenv("LOCK_SERIAL_PORT", "")
+        if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not diagnostic_port_valid(port):
+            parser.error("Arduino físico exige validação técnica e LOCK_SERIAL_PORT explícita.")
+        relay = ArduinoRelay(port)
+    else:
+        relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")
     if args.command == "relay-test":
         try:
             print("Pulso de 0,5 segundo no relé configurado.")

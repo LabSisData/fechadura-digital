@@ -83,7 +83,7 @@
       <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong></div>
       <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong></div>
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong></div>
-      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ "Arduino USB (simulação)" if snapshot.relay_mode == "arduino" else ("Simulação" if snapshot.relay_mode == "mock" else "Produção (GPIO)") }}</strong><small>{{ "Nenhuma saída física" if snapshot.relay_mode != "gpio" else "GPIO configurado" }}</small></div>
+      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong><small>{{ "Arduino USB · pulso de 500 ms" if snapshot.relay_mode == "arduino-physical" else ("GPIO configurado" if snapshot.relay_mode == "gpio" else "Nenhuma saída física") }}</small></div>
     </section>
     <p class="admin-notice">Teste físico: bancada isolada, sem carga ou fechadura.</p>
     <div class="settings-grid admin-grid">
@@ -181,7 +181,7 @@
           <label>Quadros de confirmação
             <input type="number" name="confirm_frames" min="3" max="12" value="{{ config.access.confirm_frames }}" required>
           </label>
-          <label>Pulso do relé (segundos)
+          <label>Pulso do relé (segundos){% if snapshot.relay_mode == "arduino-physical" %} — firmware USB usa 0,5 s fixos{% endif %}
             <input type="number" name="pulse_seconds" min="0.5" max="3" step="0.1" value="{{ config.access.pulse_seconds }}" required>
           </label>
           <label>Intervalo mínimo (segundos)
@@ -211,7 +211,7 @@
       </section>
       <section class="card system-card" id="funcionamento" data-admin-view="overview relay">
         <header class="panel-heading"><div><h2>Modo de operação</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg></header>
-        <div class="message" role="status"><strong>Modo atual: {{ "Arduino USB (simulação)" if snapshot.relay_mode == "arduino" else ("Simulação" if snapshot.relay_mode == "mock" else "Produção (GPIO)") }}</strong></div>
+        <div class="message" role="status"><strong>Modo atual: {{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong></div>
         {% if snapshot.relay_mode in ("mock", "arduino") %}
         <p>O reconhecimento está ativo, mas nenhuma saída física é acionada.</p>
         <h3>Comunicação com Arduino Uno</h3>
@@ -222,7 +222,11 @@
           <button type="submit" class="secondary-button">Testar comunicação serial</button>
         </form>
         {% else %}
+        {% if snapshot.relay_mode == "arduino-physical" %}
+        <p>Arduino USB físico: pulso fixo de 500 ms pelo firmware, somente após autorização facial. A confirmação serial não comprova a abertura mecânica.</p>
+        {% else %}
         <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
+        {% endif %}
         {% endif %}
         <h3>Alterar o modo</h3>
         {% if snapshot.relay_mode in ("mock", "arduino") %}
@@ -230,7 +234,7 @@
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <label class="check"><input type="radio" name="mode" value="mock" required {% if snapshot.relay_mode == "mock" %}checked{% endif %}> Simulação — sem diagnóstico serial automático</label>
           <label class="check"><input type="radio" name="mode" value="arduino" {% if snapshot.relay_mode == "arduino" %}checked{% endif %} {% if not serial_ready %}disabled{% endif %}> Arduino USB — diagnóstico serial em simulação</label>
-          <label class="check"><input type="radio" name="mode" value="physical" disabled> Arduino — Produção (indisponível)</label>
+          <label class="check"><input type="radio" name="mode" value="physical" disabled> Arduino — Produção (configuração no ambiente)</label>
           <p class="muted">Porta serial: {{ serial_port if serial_ready else "Não configurada" }}</p>
           <label class="check"><input type="checkbox" name="isolated" value="1"> Para Arduino USB, confirmo bancada isolada, sem atuador conectado.</label>
           <button type="submit" class="secondary-button">Salvar modo de funcionamento</button>
