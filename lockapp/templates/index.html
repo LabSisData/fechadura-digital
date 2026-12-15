@@ -225,8 +225,20 @@
         <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
         {% endif %}
         <h3>Alterar o modo</h3>
-        <p class="muted">O modo é definido na inicialização, fora do navegador, para evitar acionamento acidental. A configuração padrão é simulação.</p>
-        <p class="muted">Para produção, consulte a seção Modo de operação do README, confirme chip, linha, nome e polaridade no equipamento e obtenha a validação técnica. Reinicie o serviço após configurar o ambiente.</p>
+        {% if snapshot.relay_mode in ("mock", "arduino") %}
+        <form method="post" action="{{ url_for('operation_mode') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <label class="check"><input type="radio" name="mode" value="mock" required {% if snapshot.relay_mode == "mock" %}checked{% endif %}> Simulação — sem diagnóstico serial automático</label>
+          <label class="check"><input type="radio" name="mode" value="arduino" {% if snapshot.relay_mode == "arduino" %}checked{% endif %} {% if not serial_ready %}disabled{% endif %}> Arduino USB — diagnóstico serial em simulação</label>
+          <label class="check"><input type="radio" name="mode" value="physical" disabled> Arduino — Produção (indisponível)</label>
+          <p class="muted">Porta serial: {{ serial_port if serial_ready else "Não configurada" }}</p>
+          <label class="check"><input type="checkbox" name="isolated" value="1"> Para Arduino USB, confirmo bancada isolada, sem atuador conectado.</label>
+          <button type="submit" class="secondary-button">Salvar modo de funcionamento</button>
+          <p class="muted">A alteração é imediata e fica salva após reiniciar. O modo Arduino exige porta de diagnóstico configurada no ambiente.</p>
+        </form>
+        {% else %}
+        <p class="muted">O modo físico existente não pode ser alterado pelo navegador.</p>
+        {% endif %}
         <p class="muted small">Não conecte a fechadura real antes da homologação elétrica e da saída de emergência independente.</p>
       </section>
       <section class="card diagnostics-card" id="diagnosticos" data-admin-view="advanced" data-diagnostics-url="{{ url_for('diagnostics') }}">

@@ -36,6 +36,8 @@ def main():
         return
 
     mode = os.getenv("LOCK_RELAY_MODE", "mock")
+    if args.command == "run":
+        mode = store.resolve_operation_mode(mode, os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", ""))
     chip = os.getenv("LOCK_GPIO_CHIP", "/dev/gpiochip1")
     offset = int(os.getenv("LOCK_GPIO_OFFSET", "114"))
     name = os.getenv("LOCK_GPIO_NAME", "PD18")

@@ -71,6 +71,24 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.set_access(dict(values, min_score=0.2))
 
+    def test_operation_mode_persists_and_never_selects_gpio(self):
+        self.assertIsNone(self.store.operation_mode())
+        self.assertEqual(self.store.resolve_operation_mode("mock", ""), "mock")
+        self.store.set_operation_mode("arduino")
+        self.assertEqual(self.store.resolve_operation_mode("mock", "/dev/ttyUSB0"), "arduino")
+        self.assertEqual(self.store.resolve_operation_mode("mock", ""), "mock")
+        self.assertEqual(self.store.resolve_operation_mode("gpio", ""), "gpio")
+        with self.assertRaises(ValueError):
+            self.store.set_operation_mode("gpio")
+        self.store.set_operation_mode("mock")
+        self.assertEqual(self.store.resolve_operation_mode("arduino", "/dev/ttyUSB0"), "mock")
+        reopened = Store(self.temp.name)
+        try:
+            self.assertEqual(reopened.operation_mode(), "mock")
+            self.assertEqual(reopened.audit_page("operation_mode_changed")["total"], 2)
+        finally:
+            reopened.db.close()
+
     def test_data_directory_not_world_readable(self):
         mode = os.stat(self.temp.name).st_mode & 0o777
         self.assertEqual(mode, 0o700)
@@ -131,6 +149,40 @@ class VisionTests(unittest.TestCase):
             probe.assert_called_once_with(self.store)
             self._sample(vector(), 4)
             probe.assert_called_once()
+
+    def test_operation_mode_switch_is_simulation_only(self):
+        with patch.dict(os.environ, {"LOCK_SERIAL_DIAGNOSTIC_PORT": "/dev/ttyUSB0"}):
+            with self.assertRaises(ValueError):
+                self.vision.set_operation_mode("arduino")
+            with self.assertRaises(ValueError):
+                self.vision.set_operation_mode("gpio", isolated=True)
+            self.vision.set_operation_mode("arduino", isolated=True)
+            self.assertEqual(self.vision.snapshot()["relay_mode"], "arduino")
+            self.assertEqual(self.store.operation_mode(), "arduino")
+            self.assertIsNone(self.relay.request)
+            self.vision.set_operation_mode("mock")
+        self.assertEqual(self.relay.mode, "mock")
+        self.assertEqual(self.store.operation_mode(), "mock")
+        self.assertIsNone(self.relay.request)
+        self.assertEqual(self.relay.until, 0)
+
+    def test_operation_mode_rejects_missing_serial_port(self):
+        with patch.dict(os.environ, {"LOCK_SERIAL_DIAGNOSTIC_PORT": ""}):
+            with self.assertRaises(ValueError):
+                self.vision.set_operation_mode("arduino", isolated=True)
+        self.assertIsNone(self.store.operation_mode())
+        self.assertEqual(self.relay.mode, "mock")
+
+    def test_selected_mock_does_not_submit_automatic_serial_probe(self):
+        self.vision.set_operation_mode("mock")
+        self.store.add_person("Ana", vector())
+        self.vision.refresh()
+        self._clear(1)
+        with patch("lockapp.core.submit_simulated_probe") as probe:
+            for now in (3, 3.2, 3.4, 3.6, 3.8):
+                self._sample(vector(), now)
+            probe.assert_not_called()
+        self.assertEqual(self.store.audit_page("access_simulated")["total"], 1)
 
     def test_arduino_mode_only_simulates_and_submits_probe(self):
         self.relay.close()
@@ -461,6 +513,49 @@ class WebTests(unittest.TestCase):
             self.assertNotIn(b'action="/serial-diagnostic"', gpio_page)
             self.assertEqual(self.client.post("/serial-diagnostic", data={
                 "_csrf": token, "isolated": "1"}).status_code, 403)
+
+    def test_web_operation_mode_requires_admin_csrf_and_safe_mode(self):
+        relay = Relay("mock")
+        vision = Vision(self.store, relay, self.temp.name)
+        app = create_app(self.store, vision)
+        app.testing = True
+        client = app.test_client()
+        try:
+            client.get("/login")
+            with client.session_transaction() as sess:
+                token = sess["csrf"]
+            self.assertEqual(client.post("/operation-mode", data={
+                "_csrf": token, "mode": "mock"}).status_code, 302)
+            self.assertIsNone(self.store.operation_mode())
+            with client.session_transaction() as sess:
+                sess["admin"] = True
+            self.assertEqual(client.post("/operation-mode", data={
+                "mode": "mock"}).status_code, 403)
+            self.assertEqual(client.post("/operation-mode", data={
+                "_csrf": token, "mode": "gpio", "isolated": "1"}).status_code, 400)
+            self.assertIsNone(self.store.operation_mode())
+            with patch.dict(os.environ, {"LOCK_SERIAL_DIAGNOSTIC_PORT": "/dev/ttyUSB0"}):
+                page = client.get("/settings").data
+                self.assertIn(b'action="/operation-mode"', page)
+                self.assertIn(b'value="physical" disabled', page)
+                self.assertEqual(client.post("/operation-mode", data={
+                    "_csrf": token, "mode": "arduino"}).status_code, 302)
+                self.assertIsNone(self.store.operation_mode())
+                self.assertEqual(client.post("/operation-mode", data={
+                    "_csrf": token, "mode": "arduino", "isolated": "1"}).status_code, 302)
+                self.assertEqual(vision.snapshot()["relay_mode"], "arduino")
+                self.assertEqual(self.store.operation_mode(), "arduino")
+                self.assertIn(b"Arduino USB (simula", client.get("/settings").data)
+                self.assertEqual(client.post("/operation-mode", data={
+                    "_csrf": token, "mode": "mock"}).status_code, 302)
+                self.assertEqual(vision.snapshot()["relay_mode"], "mock")
+            self.assertIsNone(relay.request)
+            with patch.object(vision, "snapshot", return_value=dict(vision.snapshot(), relay_mode="gpio")):
+                self.assertEqual(client.post("/operation-mode", data={
+                    "_csrf": token, "mode": "mock"}).status_code, 403)
+                self.assertNotIn(b'action="/operation-mode"', client.get("/settings").data)
+        finally:
+            relay.close()
 
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")

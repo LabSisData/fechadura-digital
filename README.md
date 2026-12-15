@@ -59,14 +59,14 @@ v4l2-ctl --list-devices
 
 ### Modo de operação
 
-Em **Configurações → Modo de operação**, consulte o estado efetivo. A troca é feita fora da interface para evitar mudanças físicas acidentais.
+Em **Configurações → Modo de operação**, administradores podem alternar imediatamente entre **Simulação** e **Arduino USB (simulação)** e salvar a escolha. Arduino USB exige porta de diagnóstico configurada no ambiente e confirmação de bancada isolada. A produção física não pode ser habilitada nem alterada pelo navegador. A preferência fica no SQLite e prevalece sobre os modos simulados do ambiente; se a porta deixar de estar configurada, o modo efetivo retorna a mock.
 
 - **Simulação:** padrão; nenhuma saída física.
 - **Produção (GPIO):** exige homologação e configuração explícita das variáveis de ambiente documentadas em `config/gpio.env.example`.
 
 O arquivo de exemplo não habilita produção. Após homologação, configure as variáveis em um ambiente de execução confiável, usando os valores reais conferidos no equipamento, e reinicie. Para execução manual, `iniciar.sh` respeita o ambiente. Para systemd, configure um arquivo de ambiente protegido por meio de um drop-in administrativo. Instale a dependência GPIO apenas se necessária, com `.venv/bin/python -m pip install -r requirements-gpio.txt`. Não use valores de pinagem presumidos.
 
-Para voltar à simulação na execução manual: `LOCK_RELAY_MODE=mock bash iniciar.sh`. Para systemd, restaure a variável de modo a mock e reinicie o serviço. Nenhuma alteração no banco é necessária.
+Para voltar ao modo de simulação sem diagnóstico automático, selecione Simulação no painel e salve. Em instalações sem preferência salva, os modos simulados do ambiente continuam funcionando como antes. Uma preferência web não altera o modo GPIO existente.
 
 ## 3. Atualizar o sistema
 
@@ -172,4 +172,4 @@ Opcionalmente, em bancada isolada e com o atuador desconectado, defina `LOCK_SER
 
 ### Modo Arduino USB (simulação)
 
-O modo `arduino` é uma opção explícita de simulação que reutiliza a comunicação TESTE/OK após uma autorização facial simulada. Exige uma porta em `LOCK_SERIAL_DIAGNOSTIC_PORT`. Não habilita GPIO nem comandos de acionamento físico. Utilize somente em bancada isolada, com fonte do atuador desligada e fechadura desconectada. O painel e o histórico distinguem diagnóstico serial de abertura física. O modo padrão continua sendo mock; a homologação física permanece pendente.
+O modo `arduino` é uma opção explícita de simulação que reutiliza a comunicação TESTE/OK após uma autorização facial simulada. Exige uma porta em `LOCK_SERIAL_DIAGNOSTIC_PORT`. Não habilita GPIO nem comandos de acionamento físico. Utilize somente em bancada isolada, com fonte do atuador desligada e fechadura desconectada. O painel e o histórico distinguem diagnóstico serial de abertura física. Sem preferência salva, o modo padrão continua sendo mock; a homologação física permanece pendente.
