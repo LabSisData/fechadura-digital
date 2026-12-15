@@ -223,7 +223,8 @@ def create_app(store, vision):
     @admin_only
     def diagnostics():
         health = getattr(vision.relay, "health", lambda: {"arduino_state": "not_configured"})
-        return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot(), **health()})
+        preview = getattr(vision, "preview_metrics", lambda: {"preview_fps": None})
+        return jsonify({**system_metrics.snapshot(), **vision.metrics.snapshot(), **preview(), **health()})
 
     @app.post("/change-password")
     @admin_only

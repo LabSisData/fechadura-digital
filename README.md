@@ -81,7 +81,9 @@ vivacidade, no mínimo cinco amostras e janela de frescor preservadas. Em caso
 de falha ou mudança de autorização, o sistema exige nova evidência e cena livre.
 
 Experimente LOCK_CV_THREADS=1, 2 ou 4 e LOCK_CAMERA_MJPEG=1. Compare métricas
-no painel, não suponha ganho. O heartbeat serial autentica o dispositivo no V2,
+no painel, não suponha ganho. A prévia independente usa o quadro bruto mais
+recente, sem caixas de detecção defasadas, e codifica apenas quando há um
+visualizador. LOCK_PREVIEW_FPS configura 5–20 FPS (padrão 15). O heartbeat serial autentica o dispositivo no V2,
 detecta falhas e não repete pulsos. Reconexão automática é opcional após ensaios
 (LOCK_SERIAL_AUTORECONNECT=1). O sensor de porta V2 é opcional; não presume
 abertura física sem sensor.

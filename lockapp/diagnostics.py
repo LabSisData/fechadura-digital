@@ -33,7 +33,10 @@ class FrameMetrics:
             latency = round(sum(s[1] for s in samples) / len(samples), 1)
             if len(samples) > 1 and samples[-1][0] > samples[0][0]:
                 fps = round((len(samples) - 1) / (samples[-1][0] - samples[0][0]), 1)
-        result = {"camera_state": state, "analysis_fps": fps, "analysis_ms": latency}
+        times = sorted(s[1] for s in samples)
+        p95 = round(times[max(0, (95*len(times)+99)//100-1)], 1) if times and state == "active" else None
+        result = {"camera_state": state, "analysis_fps": fps, "analysis_ms": latency,
+                  "analysis_p95_ms": p95}
         for key in ("detection_ms", "identity_ms", "decision_ms", "capture_age_ms"):
             values = [s[2][key] for s in samples if s[2].get(key) is not None]
             result[key] = round(sum(values) / len(values), 1) if values and state == "active" else None

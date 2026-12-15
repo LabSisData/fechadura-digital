@@ -21,8 +21,8 @@ Registre 5 minutos sem rosto, 5 minutos com rosto cadastrado voluntário e
 5 minutos com rosto não cadastrado. Compare threads 1, 2 e 4; teste MJPEG
 se suportado. Registre FPS mediano, p95 de latência, descartes, CPU, RAM e
 temperatura; mantenha a configuração mais estável, não necessariamente a mais rápida.
-Alvo de 15 FPS de análise sujeito à capacidade da placa; prévia atual limitada a
-12 FPS. Não reduza os controles de vivacidade para atingir uma meta de FPS.
+Alvo de 15 FPS de análise sujeito à capacidade da placa; prévia independente
+configurável entre 5 e 20 FPS, padrão 15. Meça os dois FPS separadamente. Não reduza os controles de vivacidade para atingir uma meta de FPS.
 
 ## Gate biométrico
 

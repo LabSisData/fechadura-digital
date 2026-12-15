@@ -72,7 +72,7 @@ if (diagnosticsPanel) {
       const minutes = Math.floor(value % 3600 / 60);
       return hours + "h " + minutes + "min";
     }
-    const units = {cpu_percent: "%", memory_percent: "%", temperature_c: "°C", analysis_fps: "FPS", analysis_ms: "ms", detection_ms: "ms", identity_ms: "ms", decision_ms: "ms", capture_age_ms: "ms", dropped_frames: "quadros"};
+    const units = {cpu_percent: "%", memory_percent: "%", temperature_c: "°C", analysis_fps: "FPS", preview_fps: "FPS", analysis_ms: "ms", analysis_p95_ms: "ms", detection_ms: "ms", identity_ms: "ms", decision_ms: "ms", capture_age_ms: "ms", dropped_frames: "quadros"};
     return value.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " " + units[key];
   }
   async function refreshDiagnostics() {

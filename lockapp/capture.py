@@ -44,10 +44,11 @@ class LatestFrame:
 
 
 class CameraCapture:
-    def __init__(self, config, mjpeg=False, factory=None):
+    def __init__(self, config, mjpeg=False, factory=None, on_frame=None):
         self.config = dict(config)
         self.mjpeg = mjpeg
         self.factory = factory or cv2.VideoCapture
+        self.on_frame = on_frame
         self.mailbox = LatestFrame()
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._capture, name="capture", daemon=True)
@@ -73,6 +74,8 @@ class CameraCapture:
                 if not ok or frame is None:
                     return
                 self.mailbox.put(frame, captured)
+                if self.on_frame is not None and not self.stop.is_set():
+                    self.on_frame(frame, captured)
         except Exception:
             LOG.exception("Falha na captura")
         finally:

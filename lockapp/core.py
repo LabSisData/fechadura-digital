@@ -23,6 +23,7 @@ from .evidence import Evidence
 from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
 from .arduino_relay import ArduinoRelayError
 from .capture import CameraCapture
+from .preview import PreviewEncoder, preview_fps
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -31,8 +32,6 @@ DEFAULTS = {
                "cooldown_seconds": 15},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
-# Preview follows the analyzed frames, capped at 12 FPS to limit CPU usage.
-PREVIEW_INTERVAL = 1 / 12
 
 
 def frame_wait(fps, elapsed):
@@ -348,8 +347,7 @@ class Vision:
         self.model_dir = Path(model_dir)
         self.mu = threading.RLock()
         self.status = "Inicializando câmera"
-        self.jpeg = None
-        self._next_preview_at = 0.0
+        self.preview = None
         self.metrics = FrameMetrics()
         self.enroll = None
         self.enroll_result = ""
@@ -384,7 +382,7 @@ class Vision:
         threads = opencv_threads()
         cv2.setUseOptimized(True)
         cv2.setNumThreads(threads)
-        LOG.info("OpenCV: %d threads; prévia limitada a 12 FPS", threads)
+        LOG.info("OpenCV: %d threads; prévia independente até %d FPS", threads, preview_fps())
         self.antispoof = AntiSpoofEngine(model_dir=self.model_dir / "antispoof")
         self.thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self.thread.start()
@@ -466,18 +464,21 @@ class Vision:
                     "enrollment_seconds": max(0, int(self.enroll["deadline"] - now + .99)) if self.enroll else 0}
 
     def frame(self):
-        with self.mu:
-            return self.jpeg
+        preview = self.preview
+        return preview.latest() if preview is not None else None
 
-    def _publish_preview(self, frame, now):
-        """Encode at the display cadence, independently of facial analysis."""
-        if now < self._next_preview_at:
-            return
-        self._next_preview_at = now + PREVIEW_INTERVAL
-        ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
-        if ok:
-            with self.mu:
-                self.jpeg = jpg.tobytes()
+    def preview_metrics(self):
+        preview = self.preview
+        return preview.snapshot() if preview is not None else {"preview_fps": None}
+
+    def _close_capture(self, cap):
+        preview, self.preview = self.preview, None
+        try:
+            if cap is not None:
+                cap.close()
+        finally:
+            if preview is not None:
+                preview.close()
 
     def _run(self):
         cap = None
@@ -506,13 +507,10 @@ class Vision:
                 if self.restart.is_set():
                     self.restart.clear()
                     self.metrics.reset("reconnecting")
-                    if cap:
-                        cap.close()
-                        cap = None
-                    self._next_preview_at = 0.0
+                    self._close_capture(cap)
+                    cap = None
                     with self.mu:
                         self.evidence.invalidate()
-                        self.jpeg = None
                     previous_frame = None
                     self.relay.off()
                 if cap is None:
@@ -520,19 +518,20 @@ class Vision:
                         self.stop.wait(0.1)
                         continue
                     last_open_attempt = time.monotonic()
-                    cap = CameraCapture(cc, mjpeg=os.getenv("LOCK_CAMERA_MJPEG") == "1")
+                    self.preview = PreviewEncoder(fps=preview_fps(), flip=cc["flip"])
+                    cap = CameraCapture(cc, mjpeg=os.getenv("LOCK_CAMERA_MJPEG") == "1",
+                                        on_frame=self.preview.offer)
                 cycle_started = time.monotonic()
                 sample = cap.read()
                 if sample is None:
                     self.metrics.reset("reconnecting")
-                    cap.close()
+                    self._close_capture(cap)
                     cap = None
                     self.relay.off()
                     with self.mu:
                         self.status = "Falha de captura: reconectando câmera"
                         self._enroll_hint("Reconectando a câmera. Aguarde.")
                         self.evidence.invalidate()
-                        self.jpeg = None
                     previous_frame = None
                     continue
                 frame, captured = sample
@@ -540,7 +539,6 @@ class Vision:
                 if analysis_started - captured > .25:
                     with self.mu:
                         self.evidence.invalidate()
-                        self.jpeg = None
                         self.status = "Quadro atrasado: acesso bloqueado"
                     self.relay.off()
                     continue
@@ -549,10 +547,9 @@ class Vision:
                         self.evidence.invalidate()
                         self.status = 'Quadro repetido: acesso bloqueado'
                         self._enroll_hint('Imagem repetida. Aguarde a câmera ou mova levemente o rosto.')
-                        self.jpeg = None
                     self.relay.off()
                     if analysis_started - last_unique > 2:
-                        cap.close()
+                        self._close_capture(cap)
                         cap = None
                         previous_frame = None
                         self.metrics.reset('reconnecting')
@@ -571,7 +568,7 @@ class Vision:
                         self.status = 'Iluminação insuficiente'
                         self._enroll_hint('Iluminação insuficiente. Ilumine o rosto pela frente.')
                     self.relay.off()
-                    self._publish_preview(frame, analysis_started)
+                    self.stop.wait(frame_wait(cc["fps"], time.monotonic() - cycle_started))
                     continue
                 detection_started = time.monotonic()
                 _, faces = detector.detect(view)
@@ -580,7 +577,6 @@ class Vision:
                 now = captured
                 identity_ms = None
                 decision_ms = None
-                preview_face = None
                 with self.mu:
                     enrollment = self.enroll
                     enrolling = enrollment is not None
@@ -605,10 +601,7 @@ class Vision:
                             self.status = "Aproxime o rosto da câmera"
                             self._enroll_hint("Aproxime o rosto, mantendo-o inteiro na imagem.")
                     else:
-                        x, y, w, h = [int(v) for v in face[:4]]
                         scale_x, scale_y = frame.shape[1] / 320, frame.shape[0] / 240
-                        preview_face = ((int(x*scale_x), int(y*scale_y)),
-                                        (int((x+w)*scale_x), int((y+h)*scale_y)))
                         evidence_face = face.copy()
                         evidence_face[[0, 2, 4, 6, 8, 10, 12]] *= scale_x
                         evidence_face[[1, 3, 5, 7, 9, 11, 13]] *= scale_y
@@ -648,12 +641,6 @@ class Vision:
                                     decision_ms=decision_ms,
                                     capture_age_ms=(analysis_started - captured) * 1000,
                                     dropped_frames=cap.mailbox.dropped)
-                if analysis_finished >= self._next_preview_at:
-                    preview = frame
-                    if preview_face is not None:
-                        preview = frame.copy()
-                        cv2.rectangle(preview, *preview_face, (200, 220, 200), 2)
-                    self._publish_preview(preview, analysis_finished)
                 self.stop.wait(frame_wait(cc["fps"], time.monotonic() - cycle_started))
         except Exception:
             self.metrics.reset("error")
@@ -665,12 +652,10 @@ class Vision:
         finally:
             with self.mu:
                 self.evidence.invalidate()
-                self.jpeg = None
             if self.stop.is_set():
                 self.metrics.reset("stopped")
             try:
-                if cap:
-                    cap.close()
+                self._close_capture(cap)
             finally:
                 self.relay.close()
 

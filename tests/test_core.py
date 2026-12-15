@@ -255,24 +255,6 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(self.vision.snapshot()["enrollment_state"], "error")
         self.assertEqual(len(self.store.list_people()), 1)
 
-    def test_preview_encoding_is_rate_limited(self):
-        frame = np.zeros((240, 320, 3), dtype=np.uint8)
-        encoded = np.array([1, 2, 3], dtype=np.uint8)
-        with patch("lockapp.core.cv2.imencode", return_value=(True, encoded)) as encode:
-            self.vision._publish_preview(frame, 10.0)
-            self.vision._publish_preview(frame, 10.05)
-            self.vision._publish_preview(frame, 10.07)
-            self.assertEqual(encode.call_count, 1)
-            self.assertEqual(self.vision.frame(), encoded.tobytes())
-            self.vision._publish_preview(frame, 10.09)
-            self.assertEqual(encode.call_count, 2)
-
-    def test_preview_failed_encoding_preserves_previous_frame(self):
-        frame = np.zeros((240, 320, 3), dtype=np.uint8)
-        with patch("lockapp.core.cv2.imencode", return_value=(False, None)):
-            self.vision._publish_preview(frame, 10.0)
-        self.assertIsNone(self.vision.frame())
-
     def test_reject_ambiguous_top_two_scores(self):
         for index in range(3):
             self.store.add_person("Pessoa " + str(index), vector(0 if index < 2 else 1))
