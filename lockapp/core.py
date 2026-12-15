@@ -753,7 +753,7 @@ class Vision:
             if generation != self._relay_generation:
                 self.evidence.invalidate()
                 self._relay_generation = generation
-                self.status = "Arduino alterado: aguarde a cena livre"
+                self.status = "Arduino alterado: validando novamente"
                 return
             ready = (not getattr(self.relay, "faulted", False)
                      and self.enroll is None and not self.stop.is_set()

@@ -14,15 +14,15 @@ class State(str, Enum):
     FRAUD = 'Suspeita de fraude'
     DENY = 'Acesso negado'
     PULSE = 'Acionando relé'
-    HOLD = 'Aguardando nova autorização'
+    HOLD = 'Acesso temporariamente indisponível'
+    AUTHORIZED = 'Acesso já liberado'
     ERROR = 'Sistema indisponível'
 
 
 class Gate:
     def __init__(self):
-        # Depois de uma reinicialização também exigir a saída do ocupante.
-        self.latched = True
-        self.clear_since = None
+        # No initial wait; suppress duplicate pulses for the same continuous identity.
+        self.granted_identity = None
         self.last = None
         self.sequence = None
         self.count = 0
@@ -31,7 +31,6 @@ class Gate:
     def reset(self):
         self.sequence = None
         self.count = 0
-        self.clear_since = None
 
     def step(self, p, name, fresh, captured, now, ready):
         gap = captured - self.last if self.last is not None else 0
@@ -40,29 +39,26 @@ class Gate:
             self.reset()
             return State.ERROR
         if not p.face_count:
-            self.count = 0
-            self.sequence = None
-            if self.clear_since is None:
-                self.clear_since = captured
-            if captured - self.clear_since >= 1.5:
-                self.latched = False
-                return State.EMPTY
-            return State.HOLD if self.latched else State.EMPTY
-        self.clear_since = None
+            self.reset()
+            self.granted_identity = None
+            return State.EMPTY
         if p.face_count != 1:
             self.reset()
             return State.DENY
-        if self.latched or not ready:
+        if not ready:
             self.reset()
             return State.HOLD
-        if not fresh:
-            return State.CHECK if self.count else State.MATCH
         if name == 'Desconhecido':
             self.reset()
             return State.UNKNOWN
         if name.strip().lower() not in p.config['pessoas_autorizadas']:
             self.reset()
             return State.REVOKED
+        if name == self.granted_identity:
+            self.reset()
+            return State.AUTHORIZED
+        if not fresh:
+            return State.CHECK if self.count else State.MATCH
         anti = p.anti_spoof_window.snapshot()
         variation = p.variation.snapshot()
         if anti['state'] not in ('pending', 'live') or not anti['count']:
@@ -81,6 +77,6 @@ class Gate:
                 and anti['score'] >= p.config['limiar_antispoof']
                 and now - self.started <= 5):
             return State.DENY
-        self.latched = True
+        self.granted_identity = name
         self.reset()
         return State.GRANT

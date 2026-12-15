@@ -9,7 +9,6 @@ from lockapp.evidence import Evidence
 class GatePaths(unittest.TestCase):
     def setUp(self):
         self.gate = Gate()
-        self.gate.latched = False
         self.anti = dict(state="live", count=5, score=.98,
                          first_observation=1, last_observation=5, sampled_at=1.8)
         self.var = dict(count=5, different=True, first_observation=1,
@@ -34,14 +33,19 @@ class GatePaths(unittest.TestCase):
         self.assertEqual(self.step(),State.FACE)
         self.assertEqual(self.step(fresh=False),State.CHECK)
 
-    def test_empty_rearms_only_after_interval(self):
-        self.gate.latched=True
+    def test_empty_rearms_immediately(self):
+        self.gate.granted_identity="id"
         self.p.face_count=0
-        self.assertEqual(self.step(1),State.HOLD)
-        self.assertEqual(self.step(1.8),State.HOLD)
-        self.assertEqual(self.step(2.6),State.EMPTY)
-        self.assertFalse(self.gate.latched)
-        self.assertEqual(self.step(2.8),State.EMPTY)
+        self.assertEqual(self.step(1),State.EMPTY)
+        self.assertIsNone(self.gate.granted_identity)
+        self.p.face_count=1
+        self.assertEqual(self.step(1.1),State.FACE)
+
+    def test_different_authorized_identity_can_start_without_empty_scene(self):
+        self.gate.granted_identity="id"
+        self.p.config["pessoas_autorizadas"].append("other")
+        self.assertEqual(self.step(name="other"),State.FACE)
+        self.assertEqual(self.step(1.2,name="other"),State.CHECK)
 
     def test_fraud_and_uncertain(self):
         for state, expected in (("spoof",State.FRAUD),("error",State.ERROR),("uncertain",State.DENY)):
@@ -59,7 +63,7 @@ class GatePaths(unittest.TestCase):
         for t in (1,1.2,1.4,1.6):
             self.step(t)
         self.assertEqual(self.step(1.8),State.GRANT)
-        self.assertEqual(self.step(1.9),State.HOLD)
+        self.assertEqual(self.step(1.9),State.AUTHORIZED)
 
     def test_gap_between_captures(self):
         self.step(1)
@@ -71,7 +75,6 @@ class EvidencePaths(unittest.TestCase):
     def test_fast_frame_and_failed_antispoof(self):
         clock=[1.]
         e=Evidence(clock=lambda:clock[0])
-        e.gate.latched=False
         frame=np.random.default_rng(42).integers(0,255,(240,320,3),dtype=np.uint8)
         box=np.array([80,70,100,100])
         access={"confirm_frames":5}
@@ -89,7 +92,6 @@ class EvidencePaths(unittest.TestCase):
     def test_gap_resets_evidence_window(self):
         clock=[1.]
         e=Evidence(clock=lambda:clock[0])
-        e.gate.latched=False
         frame=np.random.default_rng(42).integers(0,255,(240,320,3),dtype=np.uint8)
         box=np.array([80,70,100,100])
         access={"confirm_frames":5}

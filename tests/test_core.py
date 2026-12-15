@@ -140,24 +140,24 @@ class VisionTests(unittest.TestCase):
             self.sample_time = start + offset
             self.vision.evidence.empty(self.sample_time)
 
-    def test_confirm_frames_and_refractory_latch(self):
+    def test_grant_without_empty_scene_and_no_duplicate_pulse(self):
         self.store.add_person("Ana", vector())
         self.vision.refresh()
-        self._sample(vector(), 1)
-        self.assertEqual(self.relay.until, 0)
-        self._clear(1.2)
-        for now in (3, 3.2, 3.4, 3.6):
+        # A face already present at startup can qualify immediately.
+        for now in (1, 1.2, 1.4, 1.6):
             self._sample(vector(), now)
         self.assertEqual(self.relay.until, 0)
-        self._sample(vector(), 3.8)
+        self._sample(vector(), 1.8)
         self.assertGreater(self.relay.until, 0)
         previous = self.store.audit_page("access_simulated")["total"]
-        self._sample(vector(), 4)
+        self._sample(vector(), 2)
+        self.assertEqual(self.vision.snapshot()["status"], "Acesso já liberado")
         self.assertEqual(self.store.audit_page("access_simulated")["total"], previous)
-        # A new scene and fresh evidence are sufficient: no extra cooldown.
         self.relay.off()
-        self._clear(4.2)
-        for now in (6, 6.2, 6.4, 6.6, 6.8):
+        # A single fresh empty observation rearms: no timed blank-scene gate.
+        self.sample_time = 2.1
+        self.vision.evidence.empty(self.sample_time)
+        for now in (2.2, 2.4, 2.6, 2.8, 3.0):
             self._sample(vector(), now)
         self.assertEqual(self.store.audit_page("access_simulated")["total"], previous + 1)
 

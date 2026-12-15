@@ -61,7 +61,7 @@ class Evidence:
         self.config = config
         self.subject = ident
         self.box = np.array(face[:4], copy=True)
-        if self.gate.latched or not ready:
+        if self.gate.granted_identity == ident or not ready:
             self.clear_samples()
             return self.gate.step(self, ident, False, captured, self.clock(), ready)
         if self.last_sample is not None and (

@@ -78,7 +78,7 @@ grupos video/dialout. Chromium em tela cheia: `chromium --kiosk http://127.0.0.1
 Captura exclusiva e buffer de um quadro; quadros atrasados ou repetidos são
 rejeitados. Comparações faciais vetorizadas; cache SQLite; dois modelos de
 vivacidade, no mínimo cinco amostras e janela de frescor preservadas. Em caso
-de falha ou mudança de autorização, o sistema exige nova evidência e cena livre.
+de falha ou mudança de autorização, o sistema exige nova evidência, sem espera de cena livre.
 
 Experimente LOCK_CV_THREADS=1, 2 ou 4 e LOCK_CAMERA_MJPEG=1. Compare métricas
 no painel, não suponha ganho. A prévia independente usa o quadro bruto mais
@@ -147,9 +147,11 @@ O CI exige 95% de cobertura combinada nos módulos críticos de decisão, evidê
 ## Inicialização rápida e intervalo entre autorizações
 
 Não há intervalo adicional após uma autorização. A migração remove o antigo
-campo de cooldown, sem alterar os cadastros ou outros parâmetros. A cena livre
-de 1,5 s, a vivacidade e as cinco confirmações continuam obrigatórias para uma
-nova autorização; a duração do pulso não muda.
+campo de cooldown, sem alterar os cadastros ou outros parâmetros. A análise começa
+sem esperar uma cena livre. A vivacidade e as cinco confirmações continuam
+obrigatórias. A mesma identidade não repete pulsos enquanto permanecer detectada;
+uma observação sem rosto rearma imediatamente ou outra identidade pode iniciar sua
+própria validação. A duração do pulso não muda.
 
 Para atualizar e iniciar com o firmware V1 exclusivamente em bancada isolada,
 com a fechadura desconectada do relé:
