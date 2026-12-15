@@ -29,8 +29,7 @@ from .preview import PreviewEncoder, preview_fps
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
     "camera": {"device": 0, "width": 640, "height": 480, "fps": 20, "flip": False},
-    "access": {"min_score": 0.58, "confirm_frames": 5, "pulse_seconds": 1.5,
-               "cooldown_seconds": 0.2},
+    "access": {"min_score": 0.58, "confirm_frames": 5, "pulse_seconds": 1.5},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
 
@@ -137,13 +136,11 @@ class Store:
             self.db.execute("DELETE FROM audit WHERE at < ?", (int(time.time()) - 7 * 86400,))
             if self._meta("settings") is None:
                 self._set_meta("settings", json.dumps(DEFAULTS))
-            # One-time migration of the former default, preserving custom settings.
-            if self._meta("cooldown_default_v2") is None:
-                settings = json.loads(self._meta("settings"))
-                if settings["access"]["cooldown_seconds"] == 15:
-                    settings["access"]["cooldown_seconds"] = DEFAULTS["access"]["cooldown_seconds"]
-                    self._set_meta("settings", json.dumps(settings))
-                self._set_meta("cooldown_default_v2", "1")
+            # Remove the obsolete additional cooldown from existing installations.
+            settings = json.loads(self._meta("settings"))
+            if "cooldown_seconds" in settings["access"]:
+                del settings["access"]["cooldown_seconds"]
+                self._set_meta("settings", json.dumps(settings))
 
     def _meta(self, key):
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -231,12 +228,10 @@ class Store:
             "min_score": float(values["min_score"]),
             "confirm_frames": int(values["confirm_frames"]),
             "pulse_seconds": float(values["pulse_seconds"]),
-            "cooldown_seconds": float(values["cooldown_seconds"]),
         }
         if not (0.55 <= access["min_score"] <= 0.85 and
                 5 <= access["confirm_frames"] <= 12 and
-                0.5 <= access["pulse_seconds"] <= 2.0 and
-                .2 <= access["cooldown_seconds"] <= 120):
+                0.5 <= access["pulse_seconds"] <= 2.0):
             raise ValueError("Limites de segurança inválidos")
         with self.lock, self.db:
             current = self.settings()
@@ -390,7 +385,6 @@ class Vision:
         self.templates = []
         self.evidence = Evidence()
         self.antispoof = None
-        self._last_unlock = -1e12
         self._relay_generation = getattr(relay, "generation", None)
         self.refresh()
 
@@ -762,7 +756,6 @@ class Vision:
                 self.status = "Arduino alterado: aguarde a cena livre"
                 return
             ready = (not getattr(self.relay, "faulted", False)
-                     and now - self._last_unlock >= access["cooldown_seconds"]
                      and self.enroll is None and not self.stop.is_set()
                      and not self.restart.is_set())
             state = self.evidence.evaluate(ident, frame, face, now, access,
@@ -796,7 +789,6 @@ class Vision:
                         return
                     self.store.audit(
                         "access_granted" if physical else "access_simulated", ident)
-                self._last_unlock = now
                 if self.relay.mode == "arduino":
                     submit_simulated_probe(self.store, enabled=True)
                 elif self.relay.mode == "mock" and self.store.operation_mode() is None:

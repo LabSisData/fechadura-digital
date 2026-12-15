@@ -272,7 +272,6 @@ def create_app(store, vision):
                 "min_score": request.form["min_score"],
                 "confirm_frames": request.form["confirm_frames"],
                 "pulse_seconds": request.form["pulse_seconds"],
-                "cooldown_seconds": request.form["cooldown_seconds"],
             })
             store.audit("access_settings_changed")
             flash("Parâmetros de reconhecimento salvos.")

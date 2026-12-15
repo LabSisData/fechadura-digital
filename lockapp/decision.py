@@ -14,7 +14,7 @@ class State(str, Enum):
     FRAUD = 'Suspeita de fraude'
     DENY = 'Acesso negado'
     PULSE = 'Acionando relé'
-    HOLD = 'Intervalo de segurança'
+    HOLD = 'Aguardando nova autorização'
     ERROR = 'Sistema indisponível'
 
 

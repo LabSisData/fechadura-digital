@@ -146,10 +146,10 @@ O CI exige 95% de cobertura combinada nos módulos críticos de decisão, evidê
 
 ## Inicialização rápida e intervalo entre autorizações
 
-O intervalo padrão adicional após uma autorização é 0,2 s (mínimo 0,2 s).
-A migração substitui uma única vez o padrão antigo de 15 s, preservando outros
-valores configurados. A cena livre de 1,5 s, a vivacidade e as cinco confirmações
-continuam obrigatórias; a duração do pulso não muda.
+Não há intervalo adicional após uma autorização. A migração remove o antigo
+campo de cooldown, sem alterar os cadastros ou outros parâmetros. A cena livre
+de 1,5 s, a vivacidade e as cinco confirmações continuam obrigatórias para uma
+nova autorização; a duração do pulso não muda.
 
 Para atualizar e iniciar com o firmware V1 exclusivamente em bancada isolada,
 com a fechadura desconectada do relé:

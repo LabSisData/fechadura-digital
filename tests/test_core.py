@@ -65,34 +65,27 @@ class StoreTests(unittest.TestCase):
 
     def test_access_parameters_are_bounded(self):
         values = dict(min_score=0.67, confirm_frames=6,
-                      pulse_seconds=1.0, cooldown_seconds=22)
+                      pulse_seconds=1.0)
         self.store.set_access(values)
         self.assertEqual(self.store.settings()["access"], values)
         with self.assertRaises(ValueError):
             self.store.set_access(dict(values, min_score=0.2))
 
-    def test_fast_cooldown_bounds_and_migration(self):
-        self.assertEqual(self.store.settings()["access"]["cooldown_seconds"], .2)
+    def test_obsolete_cooldown_removed_without_losing_settings(self):
         access = self.store.settings()["access"]
-        with self.assertRaises(ValueError):
-            self.store.set_access(dict(access, cooldown_seconds=.1))
-        self.store.set_access(dict(access, cooldown_seconds=.5))
-        self.assertEqual(self.store.settings()["access"]["cooldown_seconds"], .5)
-        # Reproduce an existing installation with the old default.
-        self.store.set_access(dict(access, cooldown_seconds=15))
+        self.assertNotIn("cooldown_seconds", access)
+        settings = self.store.settings()
+        settings["access"]["cooldown_seconds"] = 15
+        settings["access"]["min_score"] = .67
         with self.store.lock, self.store.db:
-            self.store.db.execute("DELETE FROM meta WHERE key='cooldown_default_v2'")
+            import json
+            self.store._set_meta("settings", json.dumps(settings))
         reopened = Store(self.store.folder)
         try:
-            self.assertEqual(reopened.settings()["access"]["cooldown_seconds"], .2)
-            reopened.set_access(dict(access, cooldown_seconds=15))
+            self.assertNotIn("cooldown_seconds", reopened.settings()["access"])
+            self.assertEqual(reopened.settings()["access"]["min_score"], .67)
         finally:
             reopened.db.close()
-        again = Store(self.store.folder)
-        try:
-            self.assertEqual(again.settings()["access"]["cooldown_seconds"], 15)
-        finally:
-            again.db.close()
 
     def test_operation_mode_persists_and_never_selects_gpio(self):
         self.assertIsNone(self.store.operation_mode())
@@ -158,9 +151,15 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(self.relay.until, 0)
         self._sample(vector(), 3.8)
         self.assertGreater(self.relay.until, 0)
-        previous = self.vision._last_unlock
+        previous = self.store.audit_page("access_simulated")["total"]
         self._sample(vector(), 4)
-        self.assertEqual(self.vision._last_unlock, previous)
+        self.assertEqual(self.store.audit_page("access_simulated")["total"], previous)
+        # A new scene and fresh evidence are sufficient: no extra cooldown.
+        self.relay.off()
+        self._clear(4.2)
+        for now in (6, 6.2, 6.4, 6.6, 6.8):
+            self._sample(vector(), now)
+        self.assertEqual(self.store.audit_page("access_simulated")["total"], previous + 1)
 
     def test_simulated_grant_submits_serial_probe(self):
         self.store.add_person("Ana", vector())

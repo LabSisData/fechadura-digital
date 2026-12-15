@@ -184,10 +184,7 @@
           <label>Pulso do relé (segundos){% if snapshot.relay_mode == "arduino-physical" %} — V2: 0,5–2 s; V1: 0,5 s{% endif %}
             <input type="number" name="pulse_seconds" min="0.5" max="2" step="0.1" value="{{ config.access.pulse_seconds }}" required>
           </label>
-          <label>Intervalo mínimo (segundos)
-            <input type="number" name="cooldown_seconds" min="0.2" max="120" step="0.1" value="{{ config.access.cooldown_seconds }}" required>
-            <small>A cena livre e a nova confirmação facial continuam obrigatórias.</small>
-          </label>
+          <p class="muted small">Sem intervalo adicional após a autorização. Uma nova liberação exige cena livre e nova confirmação facial.</p>
           <button type="submit">Salvar controle de acesso</button>
         </form>
         <p class="muted small">Ajuste após testar a câmera. Não substitui a validação de segurança.</p>
