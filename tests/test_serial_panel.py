@@ -8,12 +8,13 @@ from lockapp.server import create_app
 class SerialPanelTests(unittest.TestCase):
     def setUp(self):
         self.vision = SimpleNamespace(snapshot=lambda: {"relay_mode": "mock"})
-        self.app = create_app(SimpleNamespace(session_key=b"test-secret"), self.vision)
+        self.app = create_app(SimpleNamespace(session_key=b"test-secret", session_version=lambda: "test-version"), self.vision)
         self.client = self.app.test_client()
 
     def authenticate(self, admin=True):
         with self.client.session_transaction() as session:
             session["admin"] = admin
+            session["auth_version"] = "test-version"
             session["csrf"] = "test-token"
 
     def post(self, isolated="1"):

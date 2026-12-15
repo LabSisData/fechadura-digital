@@ -498,6 +498,7 @@ class WebTests(unittest.TestCase):
         with self.client.session_transaction() as sess:
             token = sess["csrf"]
             sess["admin"] = True
+            sess["auth_version"] = self.store.session_version()
         page = self.client.get("/settings").data
         self.assertIn(b"Modo de opera", page)
         self.assertIn(b"Modo atual: Simula", page)
@@ -529,6 +530,7 @@ class WebTests(unittest.TestCase):
             self.assertIsNone(self.store.operation_mode())
             with client.session_transaction() as sess:
                 sess["admin"] = True
+                sess["auth_version"] = self.store.session_version()
             self.assertEqual(client.post("/operation-mode", data={
                 "mode": "mock"}).status_code, 403)
             self.assertEqual(client.post("/operation-mode", data={

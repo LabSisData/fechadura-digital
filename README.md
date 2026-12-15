@@ -214,3 +214,31 @@ repetidos comandos de abertura. Para experimentar MJPEG, use LOCK_CAMERA_MJPEG=1
 somente após comparar desempenho e qualidade da câmera.
 A senha alterada invalida sessões administrativas antigas. A atualização registra
 o commit anterior em .git/fechadura-previous-commit para rollback manual controlado.
+
+
+### Backup e restauração protegidos
+
+Com o serviço encerrado, use a senha específica de backup (não é a senha de login):
+
+```bash
+.venv/bin/python scripts/backup_data.py backup ~/.local/share/fechadura-digital ~/fechadura-backup.enc
+.venv/bin/python scripts/backup_data.py restore ~/fechadura-backup.enc ~/fechadura-restaurada
+```
+
+O backup inclui SQLite e chave biométrica dentro de um arquivo autenticado e
+criptografado. A restauração exige diretório inexistente e gera novas sessões na
+primeira abertura. Proteja a senha, o arquivo e o diretório restaurado; não envie
+biometrias a repositórios. Teste a restauração antes de substituir dados ativos.
+
+### Benchmark offline
+
+Com o ambiente virtual e os modelos instalados, execute em imagens locais de
+participantes autorizados, sem compartilhar os arquivos:
+
+```bash
+LOCK_CV_THREADS=2 .venv/bin/python -m scripts.benchmark_models /caminho/imagens --repeats 3
+```
+
+O relatório agrega tempos por estágio e estados de vivacidade, sem exportar
+imagens ou embeddings. Não substitui testes reais de FPS ou precisão.
+Consulte [o roadmap de critérios de aceitação](docs/ROADMAP_10_10.md).
