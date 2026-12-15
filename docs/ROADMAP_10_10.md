@@ -11,7 +11,7 @@ de bancada, sem fechadura ligada, até homologação elétrica e de saída de em
 | Segurança | Sessões revogadas por mudança de senha, limitação de login, Host local, embeddings cifrados, V2 HMAC | Revisão externa e proteção física da USB |
 | Dados | Backup criptografado e restauração em diretório novo | Ensaio de recuperação operacional |
 | Interface | Métricas por etapa e estado do Arduino | Teste de usabilidade no monitor |
-| Operação | Scripts e systemd, registro do commit anterior | Teste de rollback e 72 horas |
+| Operação | Scripts, rollback, systemd e diário anônimo de métricas | Teste de rollback e 72 horas no Orange Pi |
 | Firmware | V2 autenticado, desafios únicos, watchdog e sensor opcional | Teste no Uno, EEPROM, reset e circuito; V1 só bancada |
 
 ## Gate de desempenho
@@ -48,3 +48,5 @@ Registre commit, logs de CI, modelo e versão do sistema, resultados e defeitos.
 A release v1.0.0 exige gates aprovados, recuperação testada, validação elétrica,
 saída de emergência independente e política de dados revisada. Não publique
 release estável enquanto esses requisitos estiverem pendentes.
+
+A pesquisa INT8 é isolada e nunca altera o modelo aprovado. Exige conjuntos reais autorizados, comparação com a referência, teste ARM64 e FAR/FRR antes de eventual promoção. Consulte também POLITICA_DADOS.md para a análise de segundo fator e proteção de dados.

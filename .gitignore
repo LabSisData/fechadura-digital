@@ -19,3 +19,8 @@ instance/
 *.hex
 *.elf
 *.enc
+
+# Local experiments and anonymous diagnostic journals
+*.jsonl
+*.int8.onnx
+/research-output/

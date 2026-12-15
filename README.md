@@ -118,3 +118,26 @@ o responsável técnico e medições no equipamento.
 
 Proveniência: FaceAI `8d105123b2a896dfec0674dd7c1cf70cd8ae3bf3`; modelos
 MiniFASNet do Silent-Face-Anti-Spoofing, licença em third_party.
+
+## Ensaios prolongados e pesquisa de INT8
+
+Em simulação, configure um arquivo novo de métricas (sem dados pessoais):
+```bash
+LOCK_RELAY_MODE=mock LOCK_METRICS_FILE="$HOME/fechadura-ensaio.jsonl" bash iniciar.sh
+.venv/bin/python scripts/report_soak.py "$HOME/fechadura-ensaio.jsonl"
+```
+A coleta é a cada 10 segundos; um arquivo existente nunca é sobrescrito.
+Use para comparar as janelas de 1, 6, 24, 48 e 72 horas.
+
+Em um ambiente de pesquisa separado, instale requirements.txt e
+requirements-research.txt. Com modelos oficiais e dois conjuntos locais distintos
+de imagens consentidas:
+```bash
+python -m scripts.evaluate_quantization sface /dados/calibracao /dados/avaliacao research-output/sface
+```
+Também há anti-v1 e anti-v2. O script produz candidato INT8 e relatório de
+latência, tamanho, desvio e concordância; não altera modelos em produção.
+Não se presume que INT8 seja mais rápido no ARM64. O YuNet permanece inalterado.
+
+Consulte [a política de dados](docs/POLITICA_DADOS.md). O CI inclui auditoria de
+dependências; uma execução verde não é uma revisão de segurança completa.

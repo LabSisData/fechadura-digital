@@ -12,6 +12,8 @@ from .core import Relay, Store, Vision, diagnostic_port_valid
 from .arduino_relay import ArduinoRelay
 from .serial_v2 import SecureArduinoRelay, read_key
 from .server import create_app
+from .diagnostics import SystemMetrics
+from .telemetry import MetricsRecorder
 
 
 def main():
@@ -85,8 +87,16 @@ def run(args, parser):
         return
 
     vision = Vision(store, relay, args.models_dir)
+    recorder = None
     try:
         vision.start()
+        metrics_path = os.getenv("LOCK_METRICS_FILE")
+        if metrics_path:
+            metrics = SystemMetrics()
+            recorder = MetricsRecorder(metrics_path, lambda: {
+                **metrics.snapshot(), **vision.metrics.snapshot(), **vision.preview_metrics(),
+                **getattr(relay, "health", lambda: {"arduino_state": "not_configured"})(),
+            })
         app = create_app(store, vision)
         from waitress import serve
         print(f"Interface local: http://127.0.0.1:{args.port}")
@@ -95,7 +105,11 @@ def run(args, parser):
     except KeyboardInterrupt:
         pass
     finally:
+        if recorder is not None:
+            recorder.close()
         vision.shutdown()
+        with store.lock:
+            store.db.close()
 
 
 if __name__ == "__main__":

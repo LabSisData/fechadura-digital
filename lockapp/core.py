@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import secrets
 import sqlite3
+import stat
 import threading
 import time
 import uuid
@@ -87,12 +88,23 @@ def check_password(password, encoded):
 
 
 def _secret(path, generate):
-    if not path.exists():
-        path.write_bytes(generate())
-        os.chmod(path, 0o600)
-    if path.is_symlink():
-        raise RuntimeError("Arquivo de segredo não pode ser link simbólico")
-    return path.read_bytes()
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as file:
+            file.write(generate())
+            file.flush()
+            os.fsync(file.fileno())
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            raise RuntimeError("Arquivo de segredo deve ser regular e privado")
+        data = file.read(4097)
+        if not 0 < len(data) <= 4096:
+            raise RuntimeError("Arquivo de segredo inválido")
+        return data
 
 
 class Store:
@@ -107,8 +119,10 @@ class Store:
         os.chmod(self.folder / "lock.sqlite3", 0o600)
         self.db.row_factory = sqlite3.Row
         self._settings_cache = None
+        self._last_audit_cleanup = time.monotonic()
         with self.lock, self.db:
             self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA secure_delete=ON")
             self.db.execute("""CREATE TABLE IF NOT EXISTS meta (
                 key TEXT PRIMARY KEY, value TEXT NOT NULL)""")
             self.db.execute("""CREATE TABLE IF NOT EXISTS persons (
@@ -265,12 +279,21 @@ class Store:
             cursor = self.db.execute("DELETE FROM persons WHERE id=?", (person_id,))
             if cursor.rowcount != 1:
                 raise ValueError("Pessoa não encontrada")
-        self.audit("deleted", person_id)
+            self.db.execute("UPDATE audit SET person_id=NULL WHERE person_id=?", (person_id,))
+        with self.lock:
+            busy, _, _ = self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            if busy:
+                LOG.warning("Checkpoint de exclusão pendente; verifique os leitores do banco")
+        self.audit("deleted")
 
     def audit(self, event, person_id=None):
         with self.lock, self.db:
+            now = int(time.time())
+            if time.monotonic() - self._last_audit_cleanup >= 3600:
+                self.db.execute("DELETE FROM audit WHERE at < ?", (now - 7 * 86400,))
+                self._last_audit_cleanup = time.monotonic()
             self.db.execute("INSERT INTO audit(at,event,person_id) VALUES(?,?,?)",
-                            (int(time.time()), event, person_id))
+                            (now, event, person_id))
 
     def recent_audit(self):
         with self.lock:

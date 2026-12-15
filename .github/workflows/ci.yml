@@ -40,3 +40,15 @@ jobs:
       - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_digital
       - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_v2
       - run: arduino-cli compile --fqbn arduino:avr:uno --build-property 'compiler.cpp.extra_flags=-DLOCK_DOOR_SENSOR=1' arduino/fechadura_v2
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python -m pip install 'pip-audit>=2.7,<3'
+      - run: python -m pip_audit --local --strict
