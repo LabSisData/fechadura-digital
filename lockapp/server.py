@@ -10,6 +10,7 @@ from flask import (Flask, Response, abort, flash, jsonify, redirect,
                    render_template, request, session, url_for)
 
 from .diagnostics import SystemMetrics
+from .core import diagnostic_port_valid
 from scripts.diagnostico_serial import check
 from .serial_bench import SERIAL_TEST_LOCK
 
@@ -27,6 +28,7 @@ AUDIT_LABELS = {
     "password_changed": "Senha administrativa alterada",
     "camera_changed": "Configuração da câmera alterada",
     "access_settings_changed": "Configuração de acesso alterada",
+    "operation_mode_changed": "Modo de operação alterado",
     "enrolled": "Pessoa cadastrada",
     "permission_changed": "Permissão alterada",
     "deleted": "Cadastro excluído",
@@ -149,7 +151,24 @@ def create_app(store, vision):
                                people=store.list_people(),
                                history=history, audit_labels=AUDIT_LABELS,
                                audit_event=event, audit_hours=hours,
-                               snapshot=vision.snapshot())
+                               snapshot=vision.snapshot(),
+                               serial_port=os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", ""),
+                               serial_ready=diagnostic_port_valid(os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "")))
+
+    @app.post("/operation-mode")
+    @admin_only
+    def operation_mode():
+        if vision.snapshot()["relay_mode"] not in ("mock", "arduino"):
+            abort(403)
+        mode = request.form.get("mode", "")
+        if mode not in ("mock", "arduino"):
+            abort(400)
+        try:
+            vision.set_operation_mode(mode, isolated=request.form.get("isolated") == "1")
+            flash("Modo de operação salvo.")
+        except ValueError as exc:
+            flash(str(exc))
+        return redirect(url_for("settings", _anchor="funcionamento"))
 
     @app.post("/serial-diagnostic")
     @admin_only
