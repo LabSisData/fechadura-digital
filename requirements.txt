@@ -2,5 +2,5 @@ opencv-python>=4.10,<6
 numpy>=1.26,<3
 Flask>=3.0,<4
 waitress>=3.0,<4
-cryptography>=43,<47
+cryptography>=51.0.1,<52
 pyserial>=3.5,<4
