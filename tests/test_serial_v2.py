@@ -123,3 +123,31 @@ class SecureProtocolTests(unittest.TestCase):
         with self.assertRaises(ArduinoRelayError):
             self.relay.pulse(.5)
         self.assertTrue(self.relay.faulted)
+
+    def test_invalid_counter_and_unknown_sensor(self):
+        self.device.seq=-1
+        with self.assertRaises(ArduinoRelayError):
+            self.relay.pulse(.5)
+        self.assertEqual(self.relay.health()["door_state"],"UNKNOWN")
+
+    def test_authenticated_but_wrong_ack_is_rejected(self):
+        original=self.relay._wire
+        def wrong_ack(message):
+            reply=original(message)
+            return reply.replace("|OK","|ERR") if message.startswith("Q|") else reply
+        with patch.object(self.relay,"_wire",side_effect=wrong_ack):
+            with self.assertRaises(ArduinoRelayError):
+                self.relay.pulse(.5)
+        generation=self.relay.generation
+        with patch.object(self.relay,"_challenge",side_effect=ArduinoRelayError("bad")):
+            with self.assertRaises(ArduinoRelayError):
+                self.relay._exchange("PING","LOCK_V1")
+        self.assertEqual(self.relay.generation,generation)
+
+    def test_short_key_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            key=Path(root)/"key"
+            key.write_bytes(b"short")
+            key.chmod(0o600)
+            with self.assertRaises(ValueError):
+                read_key(key)

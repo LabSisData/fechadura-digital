@@ -50,3 +50,7 @@ saída de emergência independente e política de dados revisada. Não publique
 release estável enquanto esses requisitos estiverem pendentes.
 
 A pesquisa INT8 é isolada e nunca altera o modelo aprovado. Exige conjuntos reais autorizados, comparação com a referência, teste ARM64 e FAR/FRR antes de eventual promoção. Consulte também POLITICA_DADOS.md para a análise de segundo fator e proteção de dados.
+
+## Cobertura mínima de CI
+
+O CI exige pelo menos 95% de cobertura combinada (linhas e ramificações) dos módulos decision, evidence, capture, arduino_relay e serial_v2. Cobertura geral é relatada separadamente; não equivale a homologação, precisão biométrica ou teste elétrico.

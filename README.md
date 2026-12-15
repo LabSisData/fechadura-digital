@@ -141,3 +141,5 @@ Não se presume que INT8 seja mais rápido no ARM64. O YuNet permanece inalterad
 
 Consulte [a política de dados](docs/POLITICA_DADOS.md). O CI inclui auditoria de
 dependências; uma execução verde não é uma revisão de segurança completa.
+
+O CI exige 95% de cobertura combinada nos módulos críticos de decisão, evidência, captura e transporte serial; a cobertura geral é reportada separadamente.

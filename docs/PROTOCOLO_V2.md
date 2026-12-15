@@ -27,7 +27,7 @@ após avaliação do circuito e da polaridade. Sem sensor a interface indica des
 O estado do sensor é autenticado no heartbeat; não comprova liberação mecânica.
 
 V2 é o padrão de arduino-physical. Configure LOCK_SERIAL_PORT e a validação de
-bancada antes de iniciar. V1 exige LOCK_SERIAL_PROTOCOL=v1 e LOCK_LEGACY_BENCH=1;
+bancada antes de iniciar. V1 exige LOCK_BENCH=1, LOCK_SERIAL_PROTOCOL=v1 e LOCK_LEGACY_BENCH=1;
 não deve ser instalado em porta real. V2 limita a duração a 500–2000 ms.
 O watchdog AVR de 2 s e o temporizador de pulso são independentes do host.
 Durante reset o pino fica em alta impedância; garanta nível inativo por hardware

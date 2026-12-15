@@ -85,3 +85,17 @@ class EvidencePaths(unittest.TestCase):
         anti.analyze.side_effect=RuntimeError("model error")
         self.assertEqual(e.evaluate("id",frame,box,1.2,access,anti,True),State.ERROR)
         self.assertEqual(e.confirmations,0)
+
+    def test_gap_resets_evidence_window(self):
+        clock=[1.]
+        e=Evidence(clock=lambda:clock[0])
+        e.gate.latched=False
+        frame=np.random.default_rng(42).integers(0,255,(240,320,3),dtype=np.uint8)
+        box=np.array([80,70,100,100])
+        access={"confirm_frames":5}
+        anti=Mock()
+        anti.analyze.return_value={"state":"live","score":.99}
+        e.evaluate("id",frame,box,1.,access,anti,True)
+        clock[0]=2.2
+        self.assertEqual(e.evaluate("id",frame,box,2.2,access,anti,True),State.ERROR)
+        self.assertEqual(e.confirmations,0)

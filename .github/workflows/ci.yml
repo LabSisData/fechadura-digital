@@ -25,6 +25,7 @@ jobs:
       - run: for script in instalar.sh iniciar.sh atualizar.sh rollback.sh; do bash -n "$script" || exit 1; done
       - run: python -m coverage run --branch --source=lockapp,scripts -m unittest discover -s tests -v
       - run: python -m coverage report -m
+      - run: python -m coverage report --include=lockapp/decision.py,lockapp/evidence.py,lockapp/capture.py,lockapp/arduino_relay.py,lockapp/serial_v2.py --fail-under=95
 
   firmware:
     runs-on: ubuntu-latest
