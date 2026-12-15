@@ -1,5 +1,6 @@
 """Offline encrypted backup/restore; no camera or relay interaction."""
 import argparse
+from contextlib import closing
 import base64
 import getpass
 import hashlib
@@ -26,7 +27,7 @@ def cipher(password, salt):
 
 
 def validate_db(path):
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db:
         if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ValueError("Banco de dados corrompido")
         for table in ("meta", "persons", "audit"):
@@ -43,8 +44,8 @@ def backup(source, output, password):
     Fernet((source / "biometric.key").read_bytes())
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = Path(tmp) / "lock.sqlite3"
-        with sqlite3.connect((source / "lock.sqlite3").resolve().as_uri() + "?mode=ro", uri=True) as db:
-            with sqlite3.connect(snapshot) as copy:
+        with closing(sqlite3.connect((source / "lock.sqlite3").resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            with closing(sqlite3.connect(snapshot)) as copy:
                 db.backup(copy)
         validate_db(snapshot)
         if snapshot.stat().st_size > MAX_BYTES:

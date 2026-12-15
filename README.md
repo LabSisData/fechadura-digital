@@ -242,3 +242,17 @@ LOCK_CV_THREADS=2 .venv/bin/python -m scripts.benchmark_models /caminho/imagens 
 O relatório agrega tempos por estágio e estados de vivacidade, sem exportar
 imagens ou embeddings. Não substitui testes reais de FPS ou precisão.
 Consulte [o roadmap de critérios de aceitação](docs/ROADMAP_10_10.md).
+
+
+Para restaurar o commit registrado antes da última atualização, encerre o serviço
+ e execute `bash rollback.sh`. O rollback não reverte cadastros, configurações
+ do banco nem o firmware. Faça backup antes de migrações e valide a versão restaurada.
+
+Para calcular taxas biométricas observadas em ensaio supervisionado, preencha
+um CSV anônimo com colunas `attempt,kind,result` (kind: genuine, impostor ou
+presentation; result: grant, deny ou error) e execute:
+```bash
+.venv/bin/python scripts/avaliar_validacao.py resultados.csv
+```
+O relatório inclui denominadores e intervalos de confiança de Wilson de 95%.
+Uma ausência de falsos aceites não comprova risco zero.

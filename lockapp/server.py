@@ -79,7 +79,9 @@ def create_app(store, vision):
     def admin_only(view):
         @wraps(view)
         def inner(*args, **kwargs):
-            if not session.get("admin") or session.get("auth_version") != store.session_version():
+            if not session.get("admin"):
+                return redirect(url_for("login"))
+            if session.get("auth_version") != store.session_version():
                 session.clear()
                 return redirect(url_for("login"))
             return view(*args, **kwargs)

@@ -559,6 +559,16 @@ class WebTests(unittest.TestCase):
         finally:
             relay.close()
 
+    def test_password_change_revokes_other_admin_session(self):
+        self.client.get("/login")
+        with self.client.session_transaction() as sess:
+            token = sess["csrf"]
+        self.client.post("/login", data={"password": "Senha Segura 12345", "_csrf": token})
+        self.assertEqual(self.client.get("/settings").status_code, 200)
+        self.store.set_password("Nova senha segura 123")
+        self.assertEqual(self.client.get("/settings").status_code, 302)
+        self.assertEqual(self.client.get("/api/diagnostics").status_code, 302)
+
     def test_logout_revokes_access_to_private_panels(self):
         self.client.get("/login")
         with self.client.session_transaction() as sess:
