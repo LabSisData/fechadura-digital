@@ -12,7 +12,7 @@ de bancada, sem fechadura ligada, até homologação elétrica e de saída de em
 | Dados | Backup criptografado e restauração em diretório novo | Ensaio de recuperação operacional |
 | Interface | Métricas por etapa e estado do Arduino | Teste de usabilidade no monitor |
 | Operação | Scripts e systemd, registro do commit anterior | Teste de rollback e 72 horas |
-| Firmware | Protocolo V1 preservado para compatibilidade | Autenticação de mensagens, proteção contra replay, watchdog e sensor em V2 |
+| Firmware | V2 autenticado, desafios únicos, watchdog e sensor opcional | Teste no Uno, EEPROM, reset e circuito; V1 só bancada |
 
 ## Gate de desempenho
 
@@ -40,8 +40,7 @@ Em bancada isolada, valide partida, desligamento, queda da serial, perda de ener
 reinício, falha da câmera, acesso negado, mudança de permissão e cadastro durante
 operação. Não repita comandos de abertura após timeout. Falha serial V1 requer reinício deliberado por padrão; a reconexão opcional
 exige validação do circuito no reset USB e nova autorização após cena livre. Documente 1, 6, 24, 48 e 72 horas de operação.
-A confirmação do relé não comprova posição da porta. Autenticação serial V2 e
-sensor exigem nova gravação do firmware e validação física, sem regressão no V1.
+A confirmação do relé não comprova posição da porta. Autenticação serial V2 e sensor foram implementados e exigem nova gravação do firmware e validação física, sem regressão no V1.
 
 ## Evidências de entrega
 

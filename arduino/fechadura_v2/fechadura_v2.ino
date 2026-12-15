@@ -25,8 +25,10 @@ bool sensorRaw = false, sensorStable = false;
 unsigned long sensorChanged = 0;
 
 // Disable inherited watchdog before C++ initialization (Uno/Optiboot).
+#ifdef __AVR__
 void resetWatchdog() __attribute__((naked, section(".init3"), used));
 void resetWatchdog() { MCUSR = 0; wdt_disable(); }
+#endif
 
 void off() { digitalWrite(RELAY, HIGH); active = false; }
 
@@ -172,7 +174,7 @@ void setup() {
 #endif
   Serial.begin(9600);
   usable = nextBoot();
-  wdt_enable(WDTO_4S);
+  wdt_enable(WDTO_2S);
 }
 
 void loop() {

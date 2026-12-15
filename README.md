@@ -263,3 +263,5 @@ Uma ausência de falsos aceites não comprova risco zero.
 ### Protocolo serial V2
 
 O modo físico usa agora V2 autenticado por padrão. O firmware V1 permanece apenas para bancada explícita. Consulte [provisionamento e validação do V2](docs/PROTOCOLO_V2.md) antes de atualizar o Arduino. Não compartilhe a chave local.
+
+O CI agora inclui compilação AVR Uno e testes nativos do parser V2 (HMAC de referência OpenSSL e EEPROM simulada). Esses testes não substituem a validação do circuito ou do watchdog na placa.

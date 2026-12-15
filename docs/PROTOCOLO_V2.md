@@ -29,7 +29,7 @@ O estado do sensor é autenticado no heartbeat; não comprova liberação mecân
 V2 é o padrão de arduino-physical. Configure LOCK_SERIAL_PORT e a validação de
 bancada antes de iniciar. V1 exige LOCK_SERIAL_PROTOCOL=v1 e LOCK_LEGACY_BENCH=1;
 não deve ser instalado em porta real. V2 limita a duração a 500–2000 ms.
-O watchdog AVR de 4 s e o temporizador de pulso são independentes do host.
+O watchdog AVR de 2 s e o temporizador de pulso são independentes do host.
 Durante reset o pino fica em alta impedância; garanta nível inativo por hardware
 e teste bootloader/reset/watchdog com o responsável técnico. Não confie no watchdog
 como único dispositivo de segurança. Não habilite a fechadura antes da aprovação.

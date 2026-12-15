@@ -35,6 +35,8 @@ jobs:
       - run: arduino-cli core install arduino:avr@1.8.6
       - run: arduino-cli lib install Crypto@0.4.0
       - run: python3 scripts/provision_serial.py /tmp/ci-serial.key arduino/fechadura_v2/serial_key.h
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - run: g++ -std=c++17 -Itests/firmware_native tests/firmware_native/test_v2.cpp -lcrypto -o /tmp/test-firmware && /tmp/test-firmware
       - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_digital
       - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_v2
       - run: arduino-cli compile --fqbn arduino:avr:uno --build-property 'compiler.cpp.extra_flags=-DLOCK_DOOR_SENSOR=1' arduino/fechadura_v2

@@ -126,7 +126,7 @@ class ArduinoRelay:
 
     def health(self):
         return {"arduino_state": "closed" if self.closed else ("fault" if self.faulted else "connected"),
-                "arduino_generation": self.generation}
+                "arduino_generation": self.generation, "serial_protocol": "V1 (bancada)", "door_state": "UNKNOWN"}
 
     def tick(self):
         # A temporização e o desligamento pertencem ao microcontrolador.

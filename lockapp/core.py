@@ -1,7 +1,6 @@
 """Núcleo local: dados biométricos, controle físico e captura de câmera."""
 import base64
 import hashlib
-import heapq
 import hmac
 import json
 import logging
@@ -398,6 +397,9 @@ class Vision:
         all_templates = self.store.templates(include_disabled=True)
         with self.mu:
             self.templates = templates
+            self.template_matrix = np.ascontiguousarray(
+                np.stack([item[2] for item in templates]) if templates else np.empty((0, 128)),
+                dtype=np.float32)
             self.all_templates = all_templates
             self.evidence.invalidate()
 
@@ -735,17 +737,17 @@ class Vision:
 
     def _recognize(self, vector, now, access, frame=None, face=None):
         with self.mu:
-            # Only the best two scores are needed for the existing ambiguity check.
-            scored = heapq.nlargest(
-                2, ((float(np.dot(vector, v)), ident, name)
-                    for ident, name, v in self.templates))
-            if not scored or scored[0][0] < access["min_score"] or (
-                len(scored) > 1 and scored[0][0] - scored[1][0] < 0.06
+            # Contiguous matrix avoids one Python/NumPy dispatch per profile.
+            # Keep stable ambiguity rejection, including equal scores.
+            scores = self.template_matrix @ vector
+            best = int(np.argmax(scores)) if scores.size else None
+            if best is None or scores[best] < access["min_score"] or (
+                scores.size > 1 and float(scores[best] - np.partition(scores, -2)[-2]) < 0.06
             ):
                 self.evidence.reject(now)
                 self.status = "Rosto não autorizado"
                 return
-            _, ident, name = scored[0]
+            ident, name, _ = self.templates[best]
             if frame is None or face is None or self.antispoof is None:
                 self.evidence.reject(now)
                 self.status = "Vivacidade indisponível: acesso bloqueado"
