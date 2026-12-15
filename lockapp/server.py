@@ -89,12 +89,14 @@ def create_app(store, vision):
     @app.get("/video")
     def video():
         def frames():
+            previous = None
             while not vision.stop.is_set():
                 current = vision.frame()
-                if current:
+                if current and current is not previous:
+                    previous = current
                     yield (b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
                            + current + b"\r\n")
-                time.sleep(0.13)
+                time.sleep(0.05)
         return Response(frames(),
                         mimetype="multipart/x-mixed-replace; boundary=frame")
 

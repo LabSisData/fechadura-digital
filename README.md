@@ -189,3 +189,15 @@ A porta USB deve ser identificada no equipamento; o usuário do serviço precisa
 ao dispositivo (normalmente grupo dialout). A configuração utiliza LOCK_RELAY_MODE=arduino-physical,
 LOCK_SERIAL_PORT e o indicador LOCK_PHYSICAL_VALIDATED=yes somente após a validação técnica.
 Mantenha a saída de emergência independente e o atuador desconectado durante ensaios.
+
+
+### Desempenho no Orange Pi
+
+O loop desconta captura, processamento e JPEG do intervalo configurado de FPS,
+sem adicionar uma espera completa após cada quadro. A prévia transmite apenas
+JPEGs novos, até 12 FPS, e o cadastro só calcula embeddings quando a amostra
+está prevista. A detecção continua em todos os quadros processados; a resolução
+original da vivacidade e os critérios de confirmação foram preservados.
+OpenCV usa até duas threads por padrão; ajuste localmente com `LOCK_CV_THREADS=1`
+ou `LOCK_CV_THREADS=4` e compare FPS, latência e temperatura nos diagnósticos.
+O driver V4L2 pode ignorar o pedido de buffer de um quadro.

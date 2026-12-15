@@ -31,8 +31,23 @@ DEFAULTS = {
                "cooldown_seconds": 15},
 }
 MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021dec.onnx")
-# Match the web stream polling interval without encoding unused intermediate frames.
-PREVIEW_INTERVAL = 0.13
+# Cap JPEG encoding at 12 FPS; facial analysis has its own cadence.
+PREVIEW_INTERVAL = 1 / 12
+
+
+def frame_wait(fps, elapsed):
+    """Wait only for the unused part of the frame budget."""
+    return max(0.0, 1 / fps - elapsed)
+
+
+def opencv_threads():
+    """Bound CPU parallelism on the Orange Pi; allow local tuning."""
+    available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    try:
+        requested = int(os.getenv("LOCK_CV_THREADS", "2"))
+    except ValueError:
+        requested = 2
+    return max(1, min(available, 4, requested))
 ENROLL_SAMPLES = 5
 ENROLL_TIMEOUT = 90
 
@@ -372,6 +387,10 @@ class Vision:
         for name in MODEL_FILES:
             if not (self.model_dir / name).is_file():
                 raise RuntimeError("Modelo ausente: " + name + ". Execute download_models.py")
+        threads = opencv_threads()
+        cv2.setUseOptimized(True)
+        cv2.setNumThreads(threads)
+        LOG.info("OpenCV: %d threads; prévia limitada a 12 FPS", threads)
         self.antispoof = AntiSpoofEngine(model_dir=self.model_dir / "antispoof")
         self.thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self.thread.start()
@@ -473,7 +492,6 @@ class Vision:
         last_unique = time.monotonic()
         previous_access = None
         try:
-            cv2.setNumThreads(1)
             detector = cv2.FaceDetectorYN.create(
                 str(self.model_dir / MODEL_FILES[0]), "", (320, 240), 0.9, 0.3, 5)
             recognizer = cv2.FaceRecognizerSF.create(str(self.model_dir / MODEL_FILES[1]), "")
@@ -516,6 +534,9 @@ class Vision:
                     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cc["width"])
                     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cc["height"])
                     cap.set(cv2.CAP_PROP_FPS, cc["fps"])
+                    # Nem todos os drivers V4L2 aceitam esta configuração.
+                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                cycle_started = time.monotonic()
                 ok, frame = cap.read()
                 if not ok:
                     self.metrics.reset("reconnecting")
@@ -544,7 +565,9 @@ class Vision:
                         self.metrics.reset('reconnecting')
                     self.stop.wait(.05)
                     continue
-                previous_frame = frame.copy()
+                # Cada read() retorna um novo quadro. Preserva o bruto para
+                # detecção de repetição; anotações ficam em uma cópia da prévia.
+                previous_frame = frame
                 last_unique = analysis_started
                 if cc["flip"]:
                     frame = cv2.flip(frame, 1)
@@ -560,6 +583,7 @@ class Vision:
                 _, faces = detector.detect(view)
                 faces = [] if faces is None else faces
                 now = analysis_started
+                preview_face = None
                 with self.mu:
                     enrollment = self.enroll
                     enrolling = enrollment is not None
@@ -584,24 +608,22 @@ class Vision:
                             self.status = "Aproxime o rosto da câmera"
                             self._enroll_hint("Aproxime o rosto, mantendo-o inteiro na imagem.")
                     else:
-                        aligned = recognizer.alignCrop(view, face)
-                        vector = normalized(recognizer.feature(aligned))
                         x, y, w, h = [int(v) for v in face[:4]]
                         scale_x, scale_y = frame.shape[1] / 320, frame.shape[0] / 240
-                        evidence_frame = frame.copy()
+                        preview_face = ((int(x*scale_x), int(y*scale_y)),
+                                        (int((x+w)*scale_x), int((y+h)*scale_y)))
                         evidence_face = face.copy()
                         evidence_face[[0, 2, 4, 6, 8, 10, 12]] *= scale_x
                         evidence_face[[1, 3, 5, 7, 9, 11, 13]] *= scale_y
-                        cv2.rectangle(frame, (int(x*scale_x), int(y*scale_y)),
-                                      (int((x+w)*scale_x), int((y+h)*scale_y)),
-                                      (200, 220, 200), 2)
                         if enrolling:
                             with self.mu:
                                 self.evidence.invalidate()
                                 due = self.enroll is enrollment and now >= enrollment["next"]
                             if due:
+                                aligned = recognizer.alignCrop(view, face)
+                                vector = normalized(recognizer.feature(aligned))
                                 try:
-                                    prediction = self.antispoof.analyze(evidence_frame, evidence_face)
+                                    prediction = self.antispoof.analyze(frame, evidence_face)
                                 except Exception:
                                     LOG.exception("Falha na vivacidade do cadastro")
                                     prediction = dict(state="error", reason="Falha na análise. Tente novamente.")
@@ -614,11 +636,18 @@ class Vision:
                                             self._enroll_hint(prediction.get("reason") or
                                                               "Centralize o rosto e ajuste a iluminação.")
                         else:
-                            self._recognize(vector, now, settings["access"], evidence_frame, evidence_face)
+                            aligned = recognizer.alignCrop(view, face)
+                            vector = normalized(recognizer.feature(aligned))
+                            self._recognize(vector, now, settings["access"], frame, evidence_face)
                 analysis_finished = time.monotonic()
                 self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000)
-                self._publish_preview(frame, analysis_finished)
-                self.stop.wait(max(0.015, 1 / cc["fps"]))
+                if analysis_finished >= self._next_preview_at:
+                    preview = frame
+                    if preview_face is not None:
+                        preview = frame.copy()
+                        cv2.rectangle(preview, *preview_face, (200, 220, 200), 2)
+                    self._publish_preview(preview, analysis_finished)
+                self.stop.wait(frame_wait(cc["fps"], time.monotonic() - cycle_started))
         except Exception:
             self.metrics.reset("error")
             LOG.exception("Falha no processador facial; saída deve permanecer fechada")

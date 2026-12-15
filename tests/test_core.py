@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from lockapp.core import Relay, Store, Vision, check_password, normalized, password_hash
+from lockapp.core import Relay, Store, Vision, check_password, normalized, password_hash, frame_wait, opencv_threads
 from lockapp.server import create_app
 from lockapp.diagnostics import FrameMetrics, SystemMetrics
 from pathlib import Path
@@ -259,10 +259,10 @@ class VisionTests(unittest.TestCase):
         with patch("lockapp.core.cv2.imencode", return_value=(True, encoded)) as encode:
             self.vision._publish_preview(frame, 10.0)
             self.vision._publish_preview(frame, 10.05)
-            self.vision._publish_preview(frame, 10.10)
+            self.vision._publish_preview(frame, 10.07)
             self.assertEqual(encode.call_count, 1)
             self.assertEqual(self.vision.frame(), encoded.tobytes())
-            self.vision._publish_preview(frame, 10.20)
+            self.vision._publish_preview(frame, 10.09)
             self.assertEqual(encode.call_count, 2)
 
     def test_preview_failed_encoding_preserves_previous_frame(self):
@@ -632,3 +632,14 @@ class DiagnosticsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PerformanceTests(unittest.TestCase):
+    def test_wait_uses_remaining_budget(self):
+        self.assertAlmostEqual(frame_wait(20, .02), .03)
+        self.assertEqual(frame_wait(20, .08), 0)
+
+    def test_thread_limit(self):
+        for value in ("0", "999", "invalid"):
+            with patch.dict(os.environ, {"LOCK_CV_THREADS": value}):
+                self.assertIn(opencv_threads(), range(1, 5))
