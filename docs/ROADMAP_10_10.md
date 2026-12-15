@@ -38,8 +38,8 @@ com segurança comprovada. A aprovação dos limiares é do responsável técnic
 
 Em bancada isolada, valide partida, desligamento, queda da serial, perda de energia,
 reinício, falha da câmera, acesso negado, mudança de permissão e cadastro durante
-operação. Não repita comandos de abertura após timeout. Falha serial V1 requer
-reinício deliberado. Documente 1, 6, 24, 48 e 72 horas de operação.
+operação. Não repita comandos de abertura após timeout. Falha serial V1 requer reinício deliberado por padrão; a reconexão opcional
+exige validação do circuito no reset USB e nova autorização após cena livre. Documente 1, 6, 24, 48 e 72 horas de operação.
 A confirmação do relé não comprova posição da porta. Autenticação serial V2 e
 sensor exigem nova gravação do firmware e validação física, sem regressão no V1.
 

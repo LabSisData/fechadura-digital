@@ -62,7 +62,7 @@ def main():
         port = os.getenv("LOCK_SERIAL_PORT", "")
         if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not diagnostic_port_valid(port):
             parser.error("Arduino físico exige validação técnica e LOCK_SERIAL_PORT explícita.")
-        relay = ArduinoRelay(port)
+        relay = ArduinoRelay(port, auto_reconnect=os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1")
         relay.start_monitor()
     else:
         relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")

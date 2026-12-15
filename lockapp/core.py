@@ -390,6 +390,7 @@ class Vision:
         self.evidence = Evidence()
         self.antispoof = None
         self._last_unlock = -1e12
+        self._relay_generation = getattr(relay, "generation", None)
         self.refresh()
 
     def refresh(self):
@@ -517,6 +518,10 @@ class Vision:
             while not self.stop.is_set():
                 self.relay.tick()
                 with self.mu:
+                    generation = getattr(self.relay, "generation", None)
+                    if generation != self._relay_generation:
+                        self.evidence.invalidate()
+                        self._relay_generation = generation
                     self._enroll_timeout(time.monotonic())
                 settings = self.store.settings()
                 cc = settings["camera"]
@@ -745,7 +750,14 @@ class Vision:
                 self.evidence.reject(now)
                 self.status = "Vivacidade indisponível: acesso bloqueado"
                 return
-            ready = (now - self._last_unlock >= access["cooldown_seconds"]
+            generation = getattr(self.relay, "generation", None)
+            if generation != self._relay_generation:
+                self.evidence.invalidate()
+                self._relay_generation = generation
+                self.status = "Arduino alterado: aguarde a cena livre"
+                return
+            ready = (not getattr(self.relay, "faulted", False)
+                     and now - self._last_unlock >= access["cooldown_seconds"]
                      and self.enroll is None and not self.stop.is_set()
                      and not self.restart.is_set())
             state = self.evidence.evaluate(ident, frame, face, now, access,
@@ -766,7 +778,8 @@ class Vision:
                     physical = self.relay.mode in ("gpio", "arduino-physical")
                     try:
                         if self.relay.mode == "arduino-physical":
-                            self.relay.pulse(access["pulse_seconds"], deadline=now + .75)
+                            self.relay.pulse(access["pulse_seconds"], deadline=now + .75,
+                                             expected_generation=generation)
                         else:
                             self.relay.pulse(access["pulse_seconds"])
                     except ArduinoRelayError:
