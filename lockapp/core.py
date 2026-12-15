@@ -21,7 +21,7 @@ from .diagnostics import FrameMetrics
 from .anti_spoof import AntiSpoofEngine
 from .decision import State
 from .evidence import Evidence
-from .serial_bench import submit_simulated_probe
+from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -34,6 +34,11 @@ MODEL_FILES = ("face_detection_yunet_2023mar.onnx", "face_recognition_sface_2021
 PREVIEW_INTERVAL = 0.13
 ENROLL_SAMPLES = 5
 ENROLL_TIMEOUT = 90
+
+
+def diagnostic_port_valid(port):
+    return isinstance(port, str) and port.startswith(
+        ("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/"))
 
 
 def normalized(values):
@@ -127,6 +132,28 @@ class Store:
     def settings(self):
         with self.lock:
             return json.loads(self._meta("settings"))
+
+    def operation_mode(self):
+        with self.lock:
+            value = self._meta("operation_mode")
+            return value if value in ("mock", "arduino") else None
+
+    def set_operation_mode(self, mode):
+        if mode not in ("mock", "arduino"):
+            raise ValueError("Modo não permitido pelo painel")
+        with self.lock, self.db:
+            self._set_meta("operation_mode", mode)
+            self.db.execute("INSERT INTO audit(at,event) VALUES(?,?)",
+                            (int(time.time()), "operation_mode_changed"))
+
+    def resolve_operation_mode(self, default, port):
+        """A preferência web nunca habilita nem substitui um modo físico."""
+        if default not in ("mock", "arduino"):
+            return default
+        saved = self.operation_mode()
+        if saved == "arduino" and not diagnostic_port_valid(port):
+            return "mock"
+        return saved or default
 
     def set_camera(self, values):
         camera = {
@@ -347,6 +374,34 @@ class Vision:
         self.antispoof = AntiSpoofEngine(model_dir=self.model_dir / "antispoof")
         self.thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self.thread.start()
+
+    def set_operation_mode(self, mode, isolated=False):
+        """Troca somente entre simulações, sem substituir o controlador."""
+        if mode not in ("mock", "arduino"):
+            raise ValueError("Modo não permitido pelo painel")
+        if mode == "arduino" and not diagnostic_port_valid(
+                os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "")):
+            raise ValueError("Porta de diagnóstico não configurada.")
+        if mode == "arduino" and not isolated:
+            raise ValueError("Confirme a bancada isolada, sem atuador conectado.")
+        with self.mu, self.relay.lock:
+            if self.relay.mode not in ("mock", "arduino") or self.relay.request is not None:
+                raise ValueError("Modo físico não pode ser alterado pelo painel.")
+            if self.enroll is not None or self.stop.is_set() or self.restart.is_set():
+                raise ValueError("Troca indisponível durante cadastro ou reinicialização.")
+            if not SERIAL_TEST_LOCK.acquire(blocking=False):
+                raise ValueError("Aguarde o diagnóstico serial em andamento.")
+            try:
+                self.store.set_operation_mode(mode)
+                self.relay.off()
+                if self.relay._timer is not None:
+                    self.relay._timer.cancel()
+                    self.relay._timer = None
+                self.relay.mode = mode
+                self.evidence.invalidate()
+                self.status = "Modo simulado atualizado"
+            finally:
+                SERIAL_TEST_LOCK.release()
 
     def begin_enroll(self, name):
         name = " ".join(name.split())
@@ -655,7 +710,7 @@ class Vision:
                 self._last_unlock = now
                 if self.relay.mode == "arduino":
                     submit_simulated_probe(self.store, enabled=True)
-                elif self.relay.mode == "mock":
+                elif self.relay.mode == "mock" and self.store.operation_mode() is None:
                     submit_simulated_probe(self.store)
                 self.status = ("Identidade autorizada (simulação): " if self.relay.mode != "gpio"
                                else "Acesso permitido: ") + name
