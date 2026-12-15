@@ -67,13 +67,15 @@ class SecureArduinoRelay(ArduinoRelay):
         self.door_state = door if door in ("OPEN", "CLOSED", "UNKNOWN") else "UNKNOWN"
         return "|".join(fields[1:4])
 
-    def _exchange(self, command, expected, deadline=None):
+    def _exchange(self, command, expected, deadline=None, permit=None):
         try:
             context = self._challenge()
             if command != "PING":
                 if deadline is not None and time.monotonic() > deadline:
                     # Do not send an expired authorization, even after challenge negotiation.
                     raise ArduinoRelayError("Autorização expirada")
+                if permit is not None and not permit():
+                    raise ArduinoRelayError("Autorização cancelada durante a negociação")
                 action = "OFF|0" if command == "OFF" else command.replace(" ", "|")
                 body = "Q|" + context + "|" + action
                 reply = self._wire(body + "|" + tag(self.key, body))
@@ -87,10 +89,10 @@ class SecureArduinoRelay(ArduinoRelay):
             self.faulted = True
             raise ArduinoRelayError("Protocolo V2 sem confirmação; sem repetição") from exc
 
-    def _pulse_command(self, seconds, deadline):
+    def _pulse_command(self, seconds, deadline, permit):
         if not math.isfinite(seconds) or not .5 <= seconds <= 2:
             raise ArduinoRelayError("Pulso físico deve estar entre 0,5 e 2 segundos")
-        self._exchange("PULSE " + str(round(seconds * 1000)), "OK", deadline)
+        self._exchange("PULSE " + str(round(seconds * 1000)), "OK", deadline, permit)
 
     def health(self):
         return {**super().health(), "door_state": self.door_state if not self.faulted and not self.closed else "UNKNOWN",

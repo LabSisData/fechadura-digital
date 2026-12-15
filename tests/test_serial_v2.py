@@ -101,3 +101,25 @@ class SecureProtocolTests(unittest.TestCase):
             key.chmod(0o644)
             with self.assertRaises(ValueError):
                 read_key(key)
+
+    def test_cancel_after_challenge_sends_no_command(self):
+        permit = Mock(side_effect=[True, False])
+        with self.assertRaises(ArduinoRelayError):
+            self.relay.pulse(.5, permit=permit)
+        self.assertFalse(any("|PULSE|" in x for x in self.device.messages))
+
+    def test_invalid_key_size(self):
+        with self.assertRaises(ValueError):
+            SecureArduinoRelay("/dev/ttyUSB0", b"short")
+
+    def test_incomplete_response(self):
+        self.device.read_until = Mock(return_value=b"no newline")
+        with self.assertRaises(ArduinoRelayError):
+            self.relay.pulse(.5)
+        self.assertTrue(self.relay.faulted)
+
+    def test_incomplete_write(self):
+        self.device.write = Mock(return_value=0)
+        with self.assertRaises(ArduinoRelayError):
+            self.relay.pulse(.5)
+        self.assertTrue(self.relay.faulted)

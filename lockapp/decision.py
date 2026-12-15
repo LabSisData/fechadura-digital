@@ -1,4 +1,4 @@
-"""Regras independentes de Qt e do GPIO. Relógio monotônico em segundos."""
+"""Motor de autorização independente de interface e hardware."""
 from enum import Enum
 
 
@@ -27,7 +27,6 @@ class Gate:
         self.sequence = None
         self.count = 0
         self.started = None
-        self.logged = set()
 
     def reset(self):
         self.sequence = None
@@ -47,7 +46,6 @@ class Gate:
                 self.clear_since = captured
             if captured - self.clear_since >= 1.5:
                 self.latched = False
-                self.logged.clear()
                 return State.EMPTY
             return State.HOLD if self.latched else State.EMPTY
         self.clear_since = None

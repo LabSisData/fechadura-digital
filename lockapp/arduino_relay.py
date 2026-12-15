@@ -65,7 +65,7 @@ class ArduinoRelay:
             self.faulted = True
             raise ArduinoRelayError("Falha Arduino; sem repetição automática") from exc
 
-    def pulse(self, seconds, deadline=None, expected_generation=None):
+    def pulse(self, seconds, deadline=None, expected_generation=None, permit=None):
         # Não espera por um heartbeat: uma autorização atrasada não é reutilizada.
         if not self.lock.acquire(blocking=False):
             raise ArduinoRelayError("Arduino ocupado")
@@ -76,11 +76,13 @@ class ArduinoRelay:
                 raise ArduinoRelayError("Autorização anterior à reconexão")
             if deadline is not None and time.monotonic() > deadline:
                 raise ArduinoRelayError("Autorização expirada")
-            self._pulse_command(seconds, deadline)
+            if permit is not None and not permit():
+                raise ArduinoRelayError("Autorização cancelada")
+            self._pulse_command(seconds, deadline, permit)
         finally:
             self.lock.release()
 
-    def _pulse_command(self, seconds, deadline):
+    def _pulse_command(self, seconds, deadline, permit):
         self._exchange("PULSE 500", "PULSE_OK")
 
     def start_monitor(self):

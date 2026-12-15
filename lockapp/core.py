@@ -227,8 +227,8 @@ class Store:
             "cooldown_seconds": int(values["cooldown_seconds"]),
         }
         if not (0.55 <= access["min_score"] <= 0.85 and
-                3 <= access["confirm_frames"] <= 12 and
-                0.5 <= access["pulse_seconds"] <= 3.0 and
+                5 <= access["confirm_frames"] <= 12 and
+                0.5 <= access["pulse_seconds"] <= 2.0 and
                 5 <= access["cooldown_seconds"] <= 120):
             raise ValueError("Limites de segurança inválidos")
         with self.lock, self.db:
@@ -371,6 +371,8 @@ class Vision:
         self.mu = threading.RLock()
         self.status = "Inicializando câmera"
         self.preview = None
+        self.active_capture = None
+        self.capture_config = None
         self.metrics = FrameMetrics()
         self.enroll = None
         self.enroll_result = ""
@@ -495,6 +497,8 @@ class Vision:
         return preview.snapshot() if preview is not None else {"preview_fps": None}
 
     def _close_capture(self, cap):
+        self.active_capture = None
+        self.capture_config = None
         preview, self.preview = self.preview, None
         try:
             if cap is not None:
@@ -502,6 +506,16 @@ class Vision:
         finally:
             if preview is not None:
                 preview.close()
+
+    def _grant_still_valid(self, generation):
+        cap = self.active_capture
+        return (not self.stop.is_set() and not self.restart.is_set()
+                and self.enroll is None
+                and getattr(self.relay, "generation", None) == generation
+                and not getattr(self.relay, "faulted", False)
+                and (self.thread is None or (
+                    cap is not None and not cap.mailbox.closed
+                    and self.store.settings()["camera"] == self.capture_config)))
 
     def _run(self):
         cap = None
@@ -544,6 +558,8 @@ class Vision:
                     self.preview = PreviewEncoder(fps=preview_fps(), flip=cc["flip"])
                     cap = CameraCapture(cc, mjpeg=os.getenv("LOCK_CAMERA_MJPEG") == "1",
                                         on_frame=self.preview.offer)
+                    self.active_capture = cap
+                    self.capture_config = dict(cc)
                 cycle_started = time.monotonic()
                 sample = cap.read()
                 if sample is None:
@@ -578,8 +594,8 @@ class Vision:
                         self.metrics.reset('reconnecting')
                     self.stop.wait(.05)
                     continue
-                # Cada read() retorna um novo quadro. Preserva o bruto para
-                # detecção de repetição; anotações ficam em uma cópia da prévia.
+                # Cada read() retorna um quadro independente. A prévia usa
+                # sua própria fila e nunca fornece evidência de autorização.
                 previous_frame = frame
                 last_unique = analysis_started
                 if cc["flip"]:
@@ -748,7 +764,7 @@ class Vision:
             if state == State.GRANT:
                 # Serializa a decisão final com alterações de autorização do SQLite.
                 with self.store.lock:
-                    if (self.stop.is_set() or self.restart.is_set() or self.enroll is not None
+                    if (not self._grant_still_valid(generation)
                             or self.store.settings()["access"] != access
                             or not self.store.is_enabled(ident)):
                         self.evidence.invalidate()
@@ -761,7 +777,8 @@ class Vision:
                     try:
                         if self.relay.mode == "arduino-physical":
                             self.relay.pulse(access["pulse_seconds"], deadline=now + .75,
-                                             expected_generation=generation)
+                                             expected_generation=generation,
+                                             permit=lambda: self._grant_still_valid(generation))
                         else:
                             self.relay.pulse(access["pulse_seconds"])
                     except ArduinoRelayError:
