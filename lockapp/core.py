@@ -180,8 +180,10 @@ class Store:
 
     def resolve_operation_mode(self, default, port):
         """A preferência web nunca habilita nem substitui um modo físico."""
-        if default not in ("mock", "arduino"):
+        if default == "arduino-physical":
             return default
+        if default not in ("mock", "arduino"):
+            raise ValueError("Modo de relé inválido; GPIO direto foi removido")
         saved = self.operation_mode()
         if saved == "arduino" and not diagnostic_port_valid(port):
             return "mock"
@@ -303,45 +305,23 @@ class Store:
 
 
 class Relay:
-    """Nunca energiza no início. GPIO real somente por opção explícita no ambiente."""
-    def __init__(self, mode="mock", chip="/dev/gpiochip1", offset=114, expected_name="PD18", active_low=True):
+    """Simulation-only relay. Physical operation is exclusively Arduino USB."""
+    def __init__(self, mode="mock"):
+        if mode not in ("mock", "arduino"):
+            raise ValueError("Modo inválido: use mock, arduino ou arduino-physical")
         self.lock = threading.RLock()
         self.request = None
         self.until = 0.0
         self._timer = None
-        self.offset = int(offset)
         self.mode = mode
-        if mode in ("mock", "arduino"):
-            LOG.warning("RELÉ EM SIMULAÇÃO: nenhuma saída física será acionada")
-        elif mode == "gpio":
-            import gpiod
-            from gpiod.line import Direction, Value
-            self._inactive, self._active = Value.INACTIVE, Value.ACTIVE
-            # Impede acionar outro pino caso o kernel enumere gpiochips de modo diferente.
-            with gpiod.Chip(chip) as c:
-                info = c.get_line_info(self.offset)
-                if info.name != expected_name:
-                    raise RuntimeError(
-                        f"Pino não validado: {chip} offset {self.offset} = {info.name!r}; "
-                        f"esperado {expected_name}. Não ativar sem revisar o pinout.")
-            self.request = gpiod.request_lines(
-                chip, consumer="fechadura-digital",
-                config={self.offset: gpiod.LineSettings(
-                    direction=Direction.OUTPUT, active_low=active_low,
-                    output_value=Value.INACTIVE)})
-        else:
-            raise ValueError("LOCK_RELAY_MODE deve ser mock, arduino ou gpio")
+        LOG.warning("RELÉ EM SIMULAÇÃO: nenhuma saída física será acionada")
 
     def pulse(self, seconds):
         with self.lock:
             if self.until > time.monotonic():
                 return
-            if self.request:
-                self.request.set_value(self.offset, self._active)
-            else:
-                LOG.warning("SIMULAÇÃO de abertura por %.2f segundos", seconds)
+            LOG.warning("SIMULAÇÃO de abertura por %.2f segundos", seconds)
             self.until = time.monotonic() + float(seconds)
-            # Independente do loop da câmera (que pode ficar bloqueado em read()).
             self._timer = threading.Timer(float(seconds), self.off)
             self._timer.daemon = True
             self._timer.start()
@@ -353,21 +333,13 @@ class Relay:
 
     def off(self):
         with self.lock:
-            if self.request:
-                self.request.set_value(self.offset, self._inactive)
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
             self.until = 0.0
 
     def close(self):
-        with self.lock:
-            if self._timer:
-                self._timer.cancel()
-                self._timer = None
-            try:
-                self.off()
-            finally:
-                if self.request:
-                    self.request.release()
-                    self.request = None
+        self.off()
 
 
 class Vision:
@@ -774,10 +746,10 @@ class Vision:
                         self.evidence.invalidate()
                         self.status = "Permissão ou configuração alterada"
                         return
-                    if self.relay.mode in ("gpio", "arduino-physical") and not .5 <= access["pulse_seconds"] <= 2:
+                    if self.relay.mode == "arduino-physical" and not .5 <= access["pulse_seconds"] <= 2:
                         self.status = "Duração física inválida: acesso bloqueado"
                         return
-                    physical = self.relay.mode in ("gpio", "arduino-physical")
+                    physical = self.relay.mode == "arduino-physical"
                     try:
                         if self.relay.mode == "arduino-physical":
                             self.relay.pulse(access["pulse_seconds"], deadline=now + .75,

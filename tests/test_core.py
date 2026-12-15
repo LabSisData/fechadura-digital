@@ -77,7 +77,9 @@ class StoreTests(unittest.TestCase):
         self.store.set_operation_mode("arduino")
         self.assertEqual(self.store.resolve_operation_mode("mock", "/dev/ttyUSB0"), "arduino")
         self.assertEqual(self.store.resolve_operation_mode("mock", ""), "mock")
-        self.assertEqual(self.store.resolve_operation_mode("gpio", ""), "gpio")
+        with self.assertRaises(ValueError):
+            self.store.resolve_operation_mode("gpio", "")
+        self.assertEqual(self.store.resolve_operation_mode("arduino-physical", ""), "arduino-physical")
         with self.assertRaises(ValueError):
             self.store.set_operation_mode("gpio")
         self.store.set_operation_mode("mock")
@@ -287,53 +289,18 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(self.relay.until, 0)
 
 
-class GpioContractTests(unittest.TestCase):
-    def test_physical_gpio_name_checked_and_released(self):
-        states = []
-        lines = types.ModuleType("gpiod.line")
-        lines.Direction = types.SimpleNamespace(OUTPUT="out")
-        lines.Value = types.SimpleNamespace(ACTIVE="on", INACTIVE="off")
-        fake = types.ModuleType("gpiod")
-        names = ["PD18"]
+class RelayContractTests(unittest.TestCase):
+    def test_removed_gpio_cannot_activate(self):
+        with self.assertRaises(ValueError):
+            Relay("gpio")
 
-        class Chip:
-            def __init__(self, path):
-                self.path = path
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                return False
-
-            def get_line_info(self, offset):
-                self.offset = offset
-                return types.SimpleNamespace(name=names[0])
-
-        class Request:
-            def set_value(self, offset, value):
-                states.append((offset, value))
-
-            def release(self):
-                states.append(("released", True))
-
-        fake.Chip = Chip
-        fake.LineSettings = lambda **kwargs: kwargs
-        fake.request_lines = lambda *args, **kwargs: Request()
-        with patch.dict(sys.modules, {"gpiod": fake, "gpiod.line": lines}):
-            names[0] = "PD17"
-            with self.assertRaises(RuntimeError):
-                Relay("gpio", "/dev/gpiochip1", 114, "PD18")
-            names[0] = "PD18"
-            relay = Relay("gpio", "/dev/gpiochip1", 114, "PD18")
-            try:
-                relay.pulse(0.02)
-                self.assertIn((114, "on"), states)
-                time.sleep(0.08)
-                self.assertIn((114, "off"), states)
-            finally:
-                relay.close()
-            self.assertIn(("released", True), states)
+    def test_simulation_off_cancels_timer(self):
+        relay = Relay("mock")
+        relay.pulse(.5)
+        self.assertGreater(relay.until, 0)
+        relay.off()
+        self.assertEqual(relay.until, 0)
+        self.assertIsNone(relay._timer)
 
 
 class DummyVision:
@@ -508,7 +475,7 @@ class WebTests(unittest.TestCase):
         for route in ("/diagnostics/arduino", "/diagnostics/relay-bench", "/diagnostics/face-bench"):
             self.assertEqual(self.client.post(route, data={"_csrf": token}).status_code, 404)
         self.assertEqual(self.vision.relay.until, 0)
-        with patch.object(self.vision, "snapshot", return_value=dict(self.vision.snapshot(), relay_mode="gpio")):
+        with patch.object(self.vision, "snapshot", return_value=dict(self.vision.snapshot(), relay_mode="arduino-physical")):
             gpio_page = self.client.get("/settings").data
             self.assertIn(b"Produ", gpio_page)
             self.assertNotIn(b'action="/serial-diagnostic"', gpio_page)
@@ -552,7 +519,7 @@ class WebTests(unittest.TestCase):
                     "_csrf": token, "mode": "mock"}).status_code, 302)
                 self.assertEqual(vision.snapshot()["relay_mode"], "mock")
             self.assertIsNone(relay.request)
-            with patch.object(vision, "snapshot", return_value=dict(vision.snapshot(), relay_mode="gpio")):
+            with patch.object(vision, "snapshot", return_value=dict(vision.snapshot(), relay_mode="arduino-physical")):
                 self.assertEqual(client.post("/operation-mode", data={
                     "_csrf": token, "mode": "mock"}).status_code, 403)
                 self.assertNotIn(b'action="/operation-mode"', client.get("/settings").data)
@@ -655,3 +622,27 @@ class PerformanceTests(unittest.TestCase):
         for value in ("0", "999", "invalid"):
             with patch.dict(os.environ, {"LOCK_CV_THREADS": value}):
                 self.assertIn(opencv_threads(), range(1, 5))
+
+
+class LocalSecurityTests(unittest.TestCase):
+    def test_instance_lock_excludes_second_process(self):
+        from lockapp.local_config import instance_lock
+        with tempfile.TemporaryDirectory() as root:
+            with instance_lock(root):
+                with self.assertRaises(RuntimeError):
+                    with instance_lock(root):
+                        pass
+
+    def test_local_config_precedence_and_no_shell(self):
+        from lockapp.local_config import load_local_config
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "operation.env"
+            path.write_text("LOCK_RELAY_MODE=arduino-physical\nLOCK_CV_THREADS=2\n")
+            path.chmod(0o600)
+            with patch.dict(os.environ, {"LOCK_RELAY_MODE": "mock"}, clear=True):
+                load_local_config(path)
+                self.assertEqual(os.environ["LOCK_RELAY_MODE"], "mock")
+                self.assertEqual(os.environ["LOCK_CV_THREADS"], "2")
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                load_local_config(path)

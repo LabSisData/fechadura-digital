@@ -8,7 +8,7 @@ de bancada, sem fechadura ligada, até homologação elétrica e de saída de em
 | Captura | Mailbox de um quadro, idade máxima e detecção em cada quadro analisado | FPS e p95 no ARM64 |
 | Inferência | YuNet/SFace, duas redes anti-spoof e cinco confirmações | FAR/FRR e ensaios supervisionados |
 | Arduino | Pulso fixo, confirmação serial e heartbeat sem acionamento | Ensaios de reset, desconexão e bloqueio |
-| Segurança | Sessões revogadas por mudança de senha, limitação de login, SQLite criptografado para embeddings | Revisão externa e proteção física da USB |
+| Segurança | Sessões revogadas por mudança de senha, limitação de login, Host local, embeddings cifrados, V2 HMAC | Revisão externa e proteção física da USB |
 | Dados | Backup criptografado e restauração em diretório novo | Ensaio de recuperação operacional |
 | Interface | Métricas por etapa e estado do Arduino | Teste de usabilidade no monitor |
 | Operação | Scripts e systemd, registro do commit anterior | Teste de rollback e 72 horas |

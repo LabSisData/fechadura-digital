@@ -39,9 +39,6 @@ printf '%s\n' "$previous_commit" > .git/fechadura-previous-commit
 
 echo "[2/4] Atualizando dependências sem cache..."
 .venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
-if [[ "${LOCK_RELAY_MODE:-mock}" == gpio ]] || .venv/bin/python -m pip show gpiod >/dev/null 2>&1; then
-    .venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements-gpio.txt
-fi
 .venv/bin/python -m pip check
 
 echo "[3/4] Verificando modelos (reutiliza os arquivos válidos)..."

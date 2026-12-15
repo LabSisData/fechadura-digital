@@ -21,6 +21,5 @@ if [[ ! -x .venv/bin/python ]]; then
     echo "Execute primeiro: bash instalar.sh" >&2
     exit 1
 fi
-export LOCK_RELAY_MODE="${LOCK_RELAY_MODE:-mock}"
-echo "Interface local: http://127.0.0.1:8765 (modo solicitado: $LOCK_RELAY_MODE)"
+echo "Interface local: http://127.0.0.1:8765 (configuração local ou ambiente)"
 exec .venv/bin/python -m lockapp run

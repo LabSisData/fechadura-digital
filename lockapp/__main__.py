@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from .local_config import load_local_config, instance_lock
 
 from .core import Relay, Store, Vision, diagnostic_port_valid
 from .arduino_relay import ArduinoRelay
@@ -14,6 +15,7 @@ from .server import create_app
 
 
 def main():
+    load_local_config()
     parser = argparse.ArgumentParser(description="Fechadura Digital (Orange Pi 3 LTS)")
     parser.add_argument("--data-dir", default=os.getenv(
         "LOCK_DATA_DIR", str(Path.home() / ".local/share/fechadura-digital")))
@@ -23,6 +25,11 @@ def main():
     parser.add_argument("command", choices=["setup", "run", "relay-test"])
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    with instance_lock(args.data_dir):
+        run(args, parser)
+
+
+def run(args, parser):
     store = Store(args.data_dir)
 
     if args.command == "setup":
@@ -40,12 +47,8 @@ def main():
     mode = os.getenv("LOCK_RELAY_MODE", "mock")
     if args.command == "run":
         mode = store.resolve_operation_mode(mode, os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", ""))
-    chip = os.getenv("LOCK_GPIO_CHIP", "/dev/gpiochip1")
-    offset = int(os.getenv("LOCK_GPIO_OFFSET", "114"))
-    name = os.getenv("LOCK_GPIO_NAME", "PD18")
-
-    if args.command == "relay-test" and mode != "gpio":
-        parser.error("Configure LOCK_RELAY_MODE=gpio somente após conferir cabeamento")
+    if args.command == "relay-test" and (mode != "arduino-physical" or os.getenv("LOCK_BENCH") != "1"):
+        parser.error("Teste de relé somente em bancada isolada (LOCK_BENCH=1)")
     if args.command == "run" and not store.has_password:
         parser.error("Cadastre primeiro uma senha: python -m lockapp setup")
 
@@ -53,29 +56,24 @@ def main():
             ("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
         parser.error("Modo Arduino simulado exige porta de diagnóstico explícita.")
 
-    if mode == "gpio":
-        if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not all(os.getenv(k) for k in (
-                "LOCK_GPIO_CHIP", "LOCK_GPIO_OFFSET", "LOCK_GPIO_NAME", "LOCK_GPIO_ACTIVE_LOW")):
-            parser.error("GPIO físico exige homologação e configuração explícita.")
-        if os.environ["LOCK_GPIO_ACTIVE_LOW"] not in ("0", "1"):
-            parser.error("Polaridade GPIO deve ser 0 ou 1.")
     if mode == "arduino-physical":
         port = os.getenv("LOCK_SERIAL_PORT", "")
-        if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not diagnostic_port_valid(port):
-            parser.error("Arduino físico exige validação técnica e LOCK_SERIAL_PORT explícita.")
+        bench = os.getenv("LOCK_BENCH") == "1"
+        if not (bench or os.getenv("LOCK_PHYSICAL_VALIDATED") == "yes") or not diagnostic_port_valid(port):
+            parser.error("Arduino exige bancada isolada ou aprovação técnica e LOCK_SERIAL_PORT explícita.")
         options = {"auto_reconnect": os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1"}
         protocol = os.getenv("LOCK_SERIAL_PROTOCOL", "v2")
         if protocol == "v2":
             key_path = os.getenv("LOCK_SERIAL_KEY_FILE", str(store.folder / "serial_v2.key"))
             relay = SecureArduinoRelay(port, read_key(key_path), **options)
-        elif protocol == "v1" and os.getenv("LOCK_LEGACY_BENCH") == "1":
+        elif protocol == "v1" and bench and os.getenv("LOCK_LEGACY_BENCH") == "1":
             logging.warning("V1 sem autenticação: apenas bancada isolada")
             relay = ArduinoRelay(port, **options)
         else:
             parser.error("Use V2 autenticado; V1 apenas em bancada isolada explícita.")
         relay.start_monitor()
     else:
-        relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")
+        relay = Relay(mode)
     if args.command == "relay-test":
         try:
             print("Pulso de 0,5 segundo no relé configurado.")

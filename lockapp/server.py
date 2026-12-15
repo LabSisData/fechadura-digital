@@ -51,6 +51,12 @@ def create_app(store, vision):
 
     @app.before_request
     def csrf_check():
+        # Loopback binding plus Host validation prevents browser DNS rebinding.
+        host = request.host
+        if not (host in ("localhost", "127.0.0.1", "[::1]") or
+                any(host.startswith(prefix + ":") and host[len(prefix)+1:].isdigit()
+                    for prefix in ("localhost", "127.0.0.1", "[::1]"))):
+            abort(400)
         if request.method != "POST":
             return
         sent = request.form.get("_csrf") or request.headers.get("X-CSRF-Token")
@@ -109,6 +115,11 @@ def create_app(store, vision):
     def status():
         state = vision.snapshot()
         if not session.get("admin") or session.get("auth_version") != store.session_version():
+            # Kiosk does not disclose identities or enrollment details.
+            for prefix in ("Identidade autorizada (simulação): ", "Acesso permitido: ", "Cadastro concluído: "):
+                if state.get("status", "").startswith(prefix):
+                    state["status"] = prefix.rstrip(": ")
+                    break
             for key in ("enrollment", "enrollment_result", "enrollment_state",
                         "enrollment_total", "enrollment_seconds"):
                 state.pop(key, None)

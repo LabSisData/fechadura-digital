@@ -83,7 +83,7 @@
       <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong></div>
       <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong></div>
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong></div>
-      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong><small>{{ "Arduino USB · protocolo configurado" if snapshot.relay_mode == "arduino-physical" else ("GPIO configurado" if snapshot.relay_mode == "gpio" else "Nenhuma saída física") }}</small></div>
+      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong><small>{{ "Arduino USB · protocolo configurado" if snapshot.relay_mode == "arduino-physical" else "Nenhuma saída física" }}</small></div>
     </section>
     <p class="admin-notice">Teste físico: bancada isolada, sem carga ou fechadura.</p>
     <div class="settings-grid admin-grid">
@@ -211,7 +211,7 @@
       </section>
       <section class="card system-card" id="funcionamento" data-admin-view="overview relay">
         <header class="panel-heading"><div><h2>Modo de operação</h2></div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7m-5-4a8 8 0 1 0 10 0"/></svg></header>
-        <div class="message" role="status"><strong>Modo atual: {{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong></div>
+        <div class="message" role="status"><strong>Modo atual: {{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong></div>
         {% if snapshot.relay_mode in ("mock", "arduino") %}
         <p>O reconhecimento está ativo, mas nenhuma saída física é acionada.</p>
         <h3>Comunicação com Arduino Uno</h3>
@@ -225,7 +225,7 @@
         {% if snapshot.relay_mode == "arduino-physical" %}
         <p>Arduino USB físico: pulso limitado pelo firmware, somente após autorização facial. A confirmação serial não comprova a abertura mecânica.</p>
         {% else %}
-        <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
+        <p>Modo indisponível. Confira a configuração local.</p>
         {% endif %}
         {% endif %}
         <h3>Alterar o modo</h3>

@@ -12,7 +12,7 @@ commit fixo; a licença Apache-2.0 acompanha a integração.
 
 Fluxo: captura → qualidade/rosto único → SFace → identidade não ambígua →
 evidência temporal e vivacidade → Gate → revalidação no SQLite → relé mock →
-auditoria. A opção GPIO existente deve permanecer desabilitada até homologação.
+auditoria. A saída física atualmente é exclusivamente Arduino USB; a homologação permanece necessária.
 A confirmação de pulso não prova que a porta abriu. A falta de sensor de porta
 e de segundo fator permanece uma limitação. A proteção passiva pode falhar
 contra ataques de apresentação; testes com pessoas autorizadas são necessários.
