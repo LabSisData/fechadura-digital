@@ -25,3 +25,16 @@ jobs:
       - run: for script in instalar.sh iniciar.sh atualizar.sh rollback.sh; do bash -n "$script" || exit 1; done
       - run: python -m coverage run --branch --source=lockapp,scripts -m unittest discover -s tests -v
       - run: python -m coverage report -m
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: arduino-cli core update-index
+      - run: arduino-cli core install arduino:avr@1.8.6
+      - run: arduino-cli lib install Crypto@0.4.0
+      - run: python3 scripts/provision_serial.py /tmp/ci-serial.key arduino/fechadura_v2/serial_key.h
+      - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_digital
+      - run: arduino-cli compile --fqbn arduino:avr:uno arduino/fechadura_v2
+      - run: arduino-cli compile --fqbn arduino:avr:uno --build-property 'compiler.cpp.extra_flags=-DLOCK_DOOR_SENSOR=1' arduino/fechadura_v2

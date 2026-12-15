@@ -12,6 +12,7 @@ class ArduinoRelayError(RuntimeError):
 
 class ArduinoRelay:
     mode = "arduino-physical"
+    serial_timeout = 1.5
 
     def __init__(self, port, serial_factory=None, sleep=time.sleep, auto_reconnect=False):
         self.lock = threading.RLock()
@@ -36,7 +37,7 @@ class ArduinoRelay:
         self._connect()
 
     def _connect(self):
-        self.serial = self.serial_factory(self.port, baudrate=9600, timeout=1.5,
+        self.serial = self.serial_factory(self.port, baudrate=9600, timeout=self.serial_timeout,
                                           write_timeout=1, exclusive=True)
         try:
             # Arduino Uno pode reiniciar quando a porta USB é aberta.
@@ -75,9 +76,12 @@ class ArduinoRelay:
                 raise ArduinoRelayError("Autorização anterior à reconexão")
             if deadline is not None and time.monotonic() > deadline:
                 raise ArduinoRelayError("Autorização expirada")
-            self._exchange("PULSE 500", "PULSE_OK")
+            self._pulse_command(seconds, deadline)
         finally:
             self.lock.release()
+
+    def _pulse_command(self, seconds, deadline):
+        self._exchange("PULSE 500", "PULSE_OK")
 
     def start_monitor(self):
         if self.monitor is not None:

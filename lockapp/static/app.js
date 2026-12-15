@@ -63,6 +63,8 @@ if (diagnosticsPanel) {
   let timer;
   function displayValue(key, value) {
     if (key === "camera_state") return cameraStates[value] || "—";
+    if (key === "door_state") return ({OPEN: "Aberta", CLOSED: "Fechada", UNKNOWN: "Indisponível"})[value] || "—";
+    if (key === "serial_protocol") return value || "—";
     if (key === "arduino_state") return ({connected: "Conectado", fault: "Falha — reinicie", closed: "Encerrado", not_configured: "Não configurado"})[value] || "—";
     if (typeof value !== "number" || !Number.isFinite(value)) return "—";
     if (key === "uptime_seconds") {

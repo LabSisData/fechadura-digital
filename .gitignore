@@ -13,3 +13,9 @@ instance/
 /models/**/*.onnx
 /models/**/*.download
 /models/antispoof/manifest.json
+
+# Chave do firmware e binários locais
+/arduino/fechadura_v2/serial_key.h
+*.hex
+*.elf
+*.enc

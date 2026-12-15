@@ -772,7 +772,7 @@ class Vision:
                         self.evidence.invalidate()
                         self.status = "Permissão ou configuração alterada"
                         return
-                    if self.relay.mode == "gpio" and not .1 <= access["pulse_seconds"] <= 2:
+                    if self.relay.mode in ("gpio", "arduino-physical") and not .5 <= access["pulse_seconds"] <= 2:
                         self.status = "Duração física inválida: acesso bloqueado"
                         return
                     physical = self.relay.mode in ("gpio", "arduino-physical")

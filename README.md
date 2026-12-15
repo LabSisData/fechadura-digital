@@ -258,3 +258,8 @@ presentation; result: grant, deny ou error) e execute:
 ```
 O relatório inclui denominadores e intervalos de confiança de Wilson de 95%.
 Uma ausência de falsos aceites não comprova risco zero.
+
+
+### Protocolo serial V2
+
+O modo físico usa agora V2 autenticado por padrão. O firmware V1 permanece apenas para bancada explícita. Consulte [provisionamento e validação do V2](docs/PROTOCOLO_V2.md) antes de atualizar o Arduino. Não compartilhe a chave local.

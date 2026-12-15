@@ -9,6 +9,7 @@ import time
 
 from .core import Relay, Store, Vision, diagnostic_port_valid
 from .arduino_relay import ArduinoRelay
+from .serial_v2 import SecureArduinoRelay, read_key
 from .server import create_app
 
 
@@ -62,7 +63,16 @@ def main():
         port = os.getenv("LOCK_SERIAL_PORT", "")
         if os.getenv("LOCK_PHYSICAL_VALIDATED") != "yes" or not diagnostic_port_valid(port):
             parser.error("Arduino físico exige validação técnica e LOCK_SERIAL_PORT explícita.")
-        relay = ArduinoRelay(port, auto_reconnect=os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1")
+        options = {"auto_reconnect": os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1"}
+        protocol = os.getenv("LOCK_SERIAL_PROTOCOL", "v2")
+        if protocol == "v2":
+            key_path = os.getenv("LOCK_SERIAL_KEY_FILE", str(store.folder / "serial_v2.key"))
+            relay = SecureArduinoRelay(port, read_key(key_path), **options)
+        elif protocol == "v1" and os.getenv("LOCK_LEGACY_BENCH") == "1":
+            logging.warning("V1 sem autenticação: apenas bancada isolada")
+            relay = ArduinoRelay(port, **options)
+        else:
+            parser.error("Use V2 autenticado; V1 apenas em bancada isolada explícita.")
         relay.start_monitor()
     else:
         relay = Relay(mode, chip, offset, name, os.getenv("LOCK_GPIO_ACTIVE_LOW", "1") == "1")

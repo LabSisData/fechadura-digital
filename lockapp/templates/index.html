@@ -83,7 +83,7 @@
       <div class="overview-card"><span>Pessoas cadastradas</span><strong data-metric="total">{{ people | length }}</strong></div>
       <div class="overview-card"><span>Autorizadas</span><strong data-metric="authorized">{{ active_count }}</strong></div>
       <div class="overview-card"><span>Bloqueadas</span><strong data-metric="blocked">{{ (people | length) - active_count }}</strong></div>
-      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong><small>{{ "Arduino USB · pulso de 500 ms" if snapshot.relay_mode == "arduino-physical" else ("GPIO configurado" if snapshot.relay_mode == "gpio" else "Nenhuma saída física") }}</small></div>
+      <div class="overview-card"><span>Modo do relé</span><strong class="mode-value">{{ {"arduino": "Arduino USB (simulação)", "mock": "Simulação", "arduino-physical": "Produção (Arduino USB)", "gpio": "Produção (GPIO)"}.get(snapshot.relay_mode, "Desconhecido") }}</strong><small>{{ "Arduino USB · protocolo configurado" if snapshot.relay_mode == "arduino-physical" else ("GPIO configurado" if snapshot.relay_mode == "gpio" else "Nenhuma saída física") }}</small></div>
     </section>
     <p class="admin-notice">Teste físico: bancada isolada, sem carga ou fechadura.</p>
     <div class="settings-grid admin-grid">
@@ -181,7 +181,7 @@
           <label>Quadros de confirmação
             <input type="number" name="confirm_frames" min="3" max="12" value="{{ config.access.confirm_frames }}" required>
           </label>
-          <label>Pulso do relé (segundos){% if snapshot.relay_mode == "arduino-physical" %} — firmware USB usa 0,5 s fixos{% endif %}
+          <label>Pulso do relé (segundos){% if snapshot.relay_mode == "arduino-physical" %} — V2: 0,5–2 s; V1: 0,5 s{% endif %}
             <input type="number" name="pulse_seconds" min="0.5" max="3" step="0.1" value="{{ config.access.pulse_seconds }}" required>
           </label>
           <label>Intervalo mínimo (segundos)
@@ -223,7 +223,7 @@
         </form>
         {% else %}
         {% if snapshot.relay_mode == "arduino-physical" %}
-        <p>Arduino USB físico: pulso fixo de 500 ms pelo firmware, somente após autorização facial. A confirmação serial não comprova a abertura mecânica.</p>
+        <p>Arduino USB físico: pulso limitado pelo firmware, somente após autorização facial. A confirmação serial não comprova a abertura mecânica.</p>
         {% else %}
         <p>O controlador está configurado para GPIO direto do Orange Pi. A liberação depende da autorização facial.</p>
         {% endif %}
@@ -254,6 +254,7 @@
             ('detection_ms', 'Detecção facial'), ('identity_ms', 'Embedding facial'),
             ('decision_ms', 'Decisão / vivacidade'), ('capture_age_ms', 'Idade do quadro'),
             ('dropped_frames', 'Quadros descartados'), ('arduino_state', 'Arduino USB'),
+            ('door_state', 'Estado da porta'), ('serial_protocol', 'Protocolo serial'),
             ('analysis_ms', 'Tempo médio de análise por quadro'), ('camera_state', 'Estado da captura'),
             ('uptime_seconds', 'Tempo do serviço')] %}
           <div><dt>{{ label }}</dt><dd data-diagnostic="{{ key }}">—</dd></div>
