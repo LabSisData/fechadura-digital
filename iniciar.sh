@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 case "${1:-}" in
     --bancada-v1)
@@ -23,6 +24,12 @@ if [[ ! -d .git ]]; then
     exit 1
 fi
 if command -v systemctl >/dev/null && systemctl is-active --quiet fechadura-digital.service; then
+    if [[ $# -eq 0 ]]; then
+        if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+            exec .venv/bin/python -m lockapp gui
+        fi
+        exec .venv/bin/python -m lockapp admin
+    fi
     echo "O serviço systemd está ativo. Encerre-o antes de executar este script." >&2
     exit 1
 fi
@@ -33,5 +40,5 @@ if [[ ! -x .venv/bin/python ]]; then
     echo "Execute primeiro: bash instalar.sh" >&2
     exit 1
 fi
-echo "Interface local: http://127.0.0.1:8765 (configuração local ou ambiente)"
+echo "Fechadura pelo terminal. Administração em outro terminal: bash fechadura.sh"
 exec .venv/bin/python -m lockapp run

@@ -1,0 +1,14 @@
+{
+  "test_count": 153,
+  "tests_passed": true,
+  "physical_relay_test": "pending_operator_disconnection_confirmation",
+  "recognition_guard_ast_equal": true,
+  "reference_embedding_equal": true,
+  "reference_detection_equal": true,
+  "removed_generated_pyc_files": 1287,
+  "removed_allocated_pyc_bytes": 26636288,
+  "system_packages_removed": false,
+  "opencv_variant_changed": false,
+  "production_service_restarted": false,
+  "models_thresholds_and_authorization_rule_changed": false
+}

@@ -1,0 +1,33 @@
+[Unit]
+Description=Painel da Fechadura Digital (sem login)
+After=systemd-user-sessions.service fechadura-digital.service getty@tty1.service
+Wants=fechadura-digital.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=USUARIO
+WorkingDirectory=CAMINHO
+Environment=HOME=DIRETORIO_HOME
+Environment=PYTHONUNBUFFERED=1
+Environment=TERM=linux
+ExecStart=CAMINHO/.venv/bin/python -m lockapp painel
+Restart=always
+RestartSec=2
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+UtmpIdentifier=tty1
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

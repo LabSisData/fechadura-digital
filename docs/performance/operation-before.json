@@ -1,0 +1,60 @@
+{
+  "duration_seconds": 30.42,
+  "samples": 59,
+  "metrics": {
+    "capture_fps": null,
+    "analysis_fps": {
+      "n": 59,
+      "median": 8.0,
+      "p95": 8.5
+    },
+    "analysis_ms": {
+      "n": 59,
+      "median": 125.0,
+      "p95": 132.8
+    },
+    "analysis_p95_ms": {
+      "n": 59,
+      "median": 169.8,
+      "p95": 201.2
+    },
+    "detection_ms": {
+      "n": 59,
+      "median": 117.9,
+      "p95": 125.4
+    },
+    "identity_ms": null,
+    "decision_ms": null,
+    "capture_age_ms": {
+      "n": 59,
+      "median": 20.9,
+      "p95": 23.7
+    },
+    "display_fps": {
+      "n": 59,
+      "median": 6.046,
+      "p95": 6.627
+    },
+    "display_age_ms": {
+      "n": 59,
+      "median": 382.265,
+      "p95": 442.249
+    },
+    "driver_received_fps": 24.98704387089329
+  },
+  "disk": {
+    "project_allocated_bytes": 284196864,
+    "filesystem_available_bytes": 576339968,
+    "filesystem_used_bytes": 6889361408
+  },
+  "driver": {
+    "frames": 760,
+    "seconds": 30.415762822000033,
+    "errors": 0
+  },
+  "notes": [
+    "capture_fps conta quadros entregues pelo driver, não FPS solicitado.",
+    "display_fps conta novos quadros apresentados pela aplicação, não a frequência do monitor.",
+    "identity_ms/decision_ms são null se não houver rosto adequado durante a janela."
+  ]
+}

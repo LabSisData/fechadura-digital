@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 if [[ $EUID -eq 0 ]]; then
@@ -20,7 +21,7 @@ if [[ "$(uname -m)" != "aarch64" ]]; then
     exit 1
 fi
 sudo apt update
-sudo apt install -y git python3 python3-venv python3-pip libgl1 libglib2.0-0 v4l-utils util-linux
+sudo apt install -y git python3 python3-venv python3-pip python3-tk libgl1 libglib2.0-0 v4l-utils util-linux
 exec 9>.git/fechadura-operation.lock
 flock -n 9 || { echo "Outro script da fechadura está em execução." >&2; exit 1; }
 
@@ -28,10 +29,15 @@ python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] in ((3, 11), (3, 12))
 if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv .venv
 fi
-.venv/bin/python -m pip install --no-cache-dir --upgrade pip
-.venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
+.venv/bin/python -m pip install --no-cache-dir --no-compile --upgrade pip
+.venv/bin/python -m pip install --no-cache-dir --no-compile --only-binary=:all: -r requirements.txt
 .venv/bin/python scripts/download_models.py
-.venv/bin/python -m compileall -q lockapp scripts tests
+.venv/bin/python - <<'PY'
+from pathlib import Path
+for folder in ('lockapp', 'scripts', 'tests'):
+    for path in Path(folder).rglob('*.py'):
+        compile(path.read_bytes(), str(path), 'exec')
+PY
 .venv/bin/python -m unittest discover -s tests -v
 
 # Consulta a mesma configuração de armazenamento utilizada pelo aplicativo.

@@ -25,6 +25,7 @@ from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
 from .arduino_relay import ArduinoRelayError
 from .capture import CameraCapture
 from .preview import PreviewEncoder, preview_fps
+from .visual import VisualFeed
 
 LOG = logging.getLogger(__name__)
 DEFAULTS = {
@@ -373,6 +374,7 @@ class Vision:
         self.mu = threading.RLock()
         self.status = "Inicializando câmera"
         self.preview = None
+        self.visual = VisualFeed()
         self.active_capture = None
         self.capture_config = None
         self.metrics = FrameMetrics()
@@ -497,7 +499,12 @@ class Vision:
         preview = self.preview
         return preview.snapshot() if preview is not None else {"preview_fps": None}
 
+    def capture_metrics(self):
+        capture = self.active_capture
+        return capture.snapshot() if capture is not None else {'capture_fps': None}
+
     def _close_capture(self, cap):
+        self.visual.clear()
         self.active_capture = None
         self.capture_config = None
         preview, self.preview = self.preview, None
@@ -577,12 +584,14 @@ class Vision:
                 frame, captured = sample
                 analysis_started = time.monotonic()
                 if analysis_started - captured > .25:
+                    self.visual.clear()
                     with self.mu:
                         self.evidence.invalidate()
                         self.status = "Quadro atrasado: acesso bloqueado"
                     self.relay.off()
                     continue
                 if previous_frame is not None and np.array_equal(previous_frame, frame):
+                    self.visual.clear()
                     with self.mu:
                         self.evidence.invalidate()
                         self.status = 'Quadro repetido: acesso bloqueado'
@@ -607,6 +616,7 @@ class Vision:
                         self.evidence.invalidate()
                         self.status = 'Iluminação insuficiente'
                         self._enroll_hint('Iluminação insuficiente. Ilumine o rosto pela frente.')
+                    self.visual.offer(frame, [], captured, self.snapshot())
                     self.relay.off()
                     self.stop.wait(frame_wait(cc["fps"], time.monotonic() - cycle_started))
                     continue
@@ -676,6 +686,7 @@ class Vision:
                             self._recognize(vector, now, settings["access"], frame, evidence_face)
                             decision_ms = (time.monotonic() - decision_started) * 1000
                 analysis_finished = time.monotonic()
+                self.visual.offer(frame, faces, captured, self.snapshot())
                 self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000,
                                     detection_ms=detection_ms, identity_ms=identity_ms,
                                     decision_ms=decision_ms,

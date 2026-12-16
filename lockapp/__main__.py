@@ -1,4 +1,4 @@
-"""Comandos: python -m lockapp setup | run | relay-test."""
+"""Operação e administração local pelo terminal, sem servidor HTTP."""
 import argparse
 import getpass
 import logging
@@ -11,7 +11,7 @@ from .local_config import load_local_config, instance_lock
 from .core import Relay, Store, Vision, diagnostic_port_valid
 from .arduino_relay import ArduinoRelay
 from .serial_v2 import SecureArduinoRelay, read_key
-from .server import create_app
+from .terminal import admin, panel, request, serve_terminal, show, watch
 from .diagnostics import SystemMetrics
 from .telemetry import MetricsRecorder
 
@@ -23,10 +23,27 @@ def main():
         "LOCK_DATA_DIR", str(Path.home() / ".local/share/fechadura-digital")))
     parser.add_argument("--models-dir", default=os.getenv(
         "LOCK_MODELS_DIR", str(Path(__file__).resolve().parent.parent / "models")))
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("command", choices=["setup", "run", "relay-test"])
+    parser.add_argument("--watch", action="store_true", help="Acompanhar estado continuamente")
+    parser.add_argument("--windowed", action="store_true", help="Abrir interface em janela")
+    parser.add_argument("command", choices=["setup", "run", "gui", "admin", "painel", "status", "relay-test"])
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.command == 'gui':
+        from .gui import main as gui_main
+        gui_main(args.data_dir, fullscreen=not args.windowed)
+        return
+    if args.command == 'admin':
+        admin(args.data_dir)
+        return
+    if args.command == 'painel':
+        panel(args.data_dir)
+        return
+    if args.command == 'status':
+        if args.watch:
+            watch(args.data_dir)
+        else:
+            show(request(args.data_dir, 'status'))
+        return
     with instance_lock(args.data_dir):
         run(args, parser)
 
@@ -97,19 +114,17 @@ def run(args, parser):
                 **metrics.snapshot(), **vision.metrics.snapshot(), **vision.preview_metrics(),
                 **getattr(relay, "health", lambda: {"arduino_state": "not_configured"})(),
             })
-        app = create_app(store, vision)
-        from waitress import serve
-        print(f"Interface local: http://127.0.0.1:{args.port}")
-        serve(app, host="127.0.0.1", port=args.port, threads=8,
-              ident="FechaduraDigital")
+        serve_terminal(store, vision)
     except KeyboardInterrupt:
         pass
     finally:
         if recorder is not None:
             recorder.close()
-        vision.shutdown()
-        with store.lock:
-            store.db.close()
+        try:
+            vision.shutdown()
+        finally:
+            with store.lock:
+                store.db.close()
 
 
 if __name__ == "__main__":

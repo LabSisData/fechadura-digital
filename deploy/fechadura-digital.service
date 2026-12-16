@@ -1,13 +1,16 @@
 # Modelo: altere USUARIO e CAMINHO antes de instalar em /etc/systemd/system.
 [Unit]
-Description=Fechadura Digital (interface local)
+Description=Fechadura Digital (terminal)
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 User=USUARIO
 WorkingDirectory=CAMINHO
 Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
 ExecStart=CAMINHO/.venv/bin/python -m lockapp run
 Restart=on-failure
 RestartSec=3

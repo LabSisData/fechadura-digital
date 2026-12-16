@@ -1,5 +1,7 @@
 """Single-owner camera capture with a bounded latest-frame mailbox."""
 import logging
+import os
+from collections import deque
 import threading
 import time
 
@@ -50,6 +52,10 @@ class CameraCapture:
         self.factory = factory or cv2.VideoCapture
         self.on_frame = on_frame
         self.mailbox = LatestFrame()
+        self.metrics_lock = threading.Lock()
+        self.timestamps = deque(maxlen=250)
+        self.frames_total = 0
+        self.started_at = time.monotonic()
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self._capture, name="capture", daemon=True)
         self.thread.start()
@@ -58,7 +64,8 @@ class CameraCapture:
         cap = None
         try:
             cc = self.config
-            cap = self.factory(cc["device"], cv2.CAP_V4L2)
+            device = os.getenv('LOCK_CAMERA_DEVICE') or cc['device']
+            cap = self.factory(device, cv2.CAP_V4L2)
             if not cap.isOpened():
                 return
             if self.mjpeg:
@@ -73,6 +80,9 @@ class CameraCapture:
                 captured = time.monotonic()
                 if not ok or frame is None:
                     return
+                with self.metrics_lock:
+                    self.timestamps.append(captured)
+                    self.frames_total += 1
                 self.mailbox.put(frame, captured)
                 if self.on_frame is not None and not self.stop.is_set():
                     self.on_frame(frame, captured)
@@ -85,6 +95,18 @@ class CameraCapture:
 
     def read(self):
         return self.mailbox.get(timeout=2.0)
+
+    def snapshot(self, now=None):
+        now = time.monotonic() if now is None else now
+        with self.metrics_lock:
+            samples = [t for t in self.timestamps if 0 <= now-t <= 5]
+            total = self.frames_total
+        fps = ((len(samples)-1)/(samples[-1]-samples[0])
+               if len(samples) > 1 and samples[-1] > samples[0] else None)
+        return {'capture_fps': round(fps, 2) if fps is not None else None,
+                'capture_frames_total': total,
+                'capture_session': self.started_at,
+                'camera_frame_age_ms': round((now-samples[-1])*1000, 2) if samples else None}
 
     def close(self):
         self.stop.set()

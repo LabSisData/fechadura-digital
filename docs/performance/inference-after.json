@@ -1,0 +1,40 @@
+{
+  "opencv": "5.1.0",
+  "threads": 2,
+  "repeats": 20,
+  "input_sha256": "0930e3aa8cae5920329c0c8cbc6a2ab70f47b0e67b432875beaa95cbf7e741f6",
+  "model_sha256": {
+    "antispoof/2.7_80x80_MiniFASNetV2.onnx": "96557b1e03d9458d338f7be168b1469be4c0c5eedfc14ddd2059e7c69a3cf8bf",
+    "antispoof/4_0_0_80x80_MiniFASNetV1SE.onnx": "45562a97d2f68055a6cddbd3bbea5067762c559e29657a95fdbf5329aef9a926",
+    "face_detection_yunet_2023mar.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    "face_recognition_sface_2021dec.onnx": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+  },
+  "timings": {
+    "detection_ms": {
+      "n": 20,
+      "median": 176.537,
+      "p95": 216.474
+    },
+    "identity_ms": {
+      "n": 20,
+      "median": 670.473,
+      "p95": 878.755
+    },
+    "liveness_ms": {
+      "n": 20,
+      "median": 131.956,
+      "p95": 213.922
+    },
+    "total_ms": {
+      "n": 20,
+      "median": 980.804,
+      "p95": 1197.789
+    }
+  },
+  "liveness_state": "live",
+  "liveness_scores": [
+    0.9999766511267405,
+    0.9996255389861655
+  ],
+  "note": "Inferência em imagem fixa; não mede abertura física nem valida FAR/FRR."
+}

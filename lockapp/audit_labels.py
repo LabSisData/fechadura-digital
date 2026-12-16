@@ -1,0 +1,20 @@
+"""Nomes de eventos apresentados nas interfaces locais."""
+AUDIT_LABELS = {
+    'camera_restart_requested': 'Reinício da câmera solicitado',
+    "access_granted": "Comando de liberação registrado",
+    "access_actuation_failed": "Falha no acionamento físico: liberação não confirmada",
+    "access_simulated": "Liberação simulada",
+    "serial_simulation_ok": "Diagnóstico serial após simulação: OK",
+    "serial_simulation_failed": "Diagnóstico serial após simulação: falha",
+    "face_bench_ok": "Demonstração de bancada (registro histórico)",
+    "face_bench_failed": "Falha na demonstração facial de bancada",
+    "admin_login": "Login administrativo",
+    "login_failed": "Falha no login administrativo",
+    "password_changed": "Senha administrativa alterada",
+    "camera_changed": "Configuração da câmera alterada",
+    "access_settings_changed": "Configuração de acesso alterada",
+    "operation_mode_changed": "Modo de operação alterado",
+    "enrolled": "Pessoa cadastrada",
+    "permission_changed": "Permissão alterada",
+    "deleted": "Cadastro excluído",
+}

@@ -1,4 +1,6 @@
 import unittest
+import os
+from collections import deque
 import threading
 from unittest.mock import Mock, patch
 
@@ -26,6 +28,17 @@ class LatestFrameTests(unittest.TestCase):
 
 class CameraCaptureTests(unittest.TestCase):
     config = dict(device=0, width=640, height=480, fps=20)
+
+    def test_fps_counts_delivered_frames_not_requested_rate(self):
+        capture=object.__new__(CameraCapture)
+        capture.metrics_lock=threading.Lock()
+        capture.timestamps=deque([1.,1.1,1.2])
+        capture.frames_total=3
+        capture.started_at=.9
+        result=capture.snapshot(now=1.2)
+        self.assertEqual(result['capture_fps'],10.)
+        self.assertEqual(result['capture_frames_total'],3)
+        self.assertIsNone(capture.snapshot(now=10)['capture_fps'])
 
     def test_driver_owned_by_worker(self):
         driver = Mock()
@@ -60,6 +73,16 @@ class CameraCaptureTests(unittest.TestCase):
         self.assertIsNone(capture.read())
         capture.close()
         driver.release.assert_called_once()
+
+    def test_persistent_usb_path_survives_video_index_changes(self):
+        driver = Mock()
+        driver.isOpened.return_value = False
+        factory = Mock(return_value=driver)
+        path = '/dev/v4l/by-id/usb-camera-video-index0'
+        with patch.dict(os.environ, {'LOCK_CAMERA_DEVICE': path}):
+            capture = CameraCapture(self.config, factory=factory)
+            capture.close()
+        factory.assert_called_once_with(path, cv2.CAP_V4L2)
 
     def test_driver_exception_fails_closed(self):
         driver = Mock()

@@ -2,7 +2,8 @@
 
 Sistema local para Orange Pi 3 LTS e Arduino Uno: captura USB, YuNet, SFace,
 dois MiniFASNet, regras temporais de autorização, SQLite com embeddings cifrados,
-painel web local e acionamento físico exclusivamente por Arduino USB.
+interface gráfica local com câmera e cadastro visual, administração por terminal
+e acionamento físico exclusivamente por Arduino USB.
 
 **Estado:** candidato a validação, não homologado para porta real. O modo padrão é
 simulação. Não conecte a fechadura antes da aprovação elétrica, teste de falhas,
@@ -21,8 +22,8 @@ bash instalar.sh
 bash iniciar.sh
 ```
 
-A interface é local em http://127.0.0.1:8765. O instalador verifica modelos e
-executa testes. Encerre o serviço antes de atualizar:
+A interface é uma aplicação gráfica local, sem servidor HTTP ou navegador.
+O instalador verifica modelos e executa testes. Encerre o serviço antes de atualizar:
 
 ```bash
 bash atualizar.sh
@@ -34,7 +35,85 @@ não usa git clean e preserva os dados em ~/.local/share/fechadura-digital.
 Use `bash rollback.sh` para restaurar o commit registrado antes da atualização;
 isso não reverte firmware ou dados. Faça backup antes de migrações.
 
-## Configuração persistente e Arduino
+## Interface gráfica e início automático
+
+A aplicação abre em tela cheia com imagem da câmera, contornos dos rostos e
+orientações abaixo do vídeo. Os contornos pertencem ao mesmo quadro analisado;
+a apresentação nunca é usada como evidência para autorizar a fechadura.
+A tela externa mostra somente a câmera e uma mensagem: “Olhe para a câmera”,
+“Aproxime o rosto”, “Acesso autorizado”, “Acesso recusado” ou “Câmera indisponível”.
+Não há barra lateral, nomes, diagnósticos ou botões administrativos nessa tela.
+
+Todos os atalhos abaixo pedem uma nova autenticação administrativa:
+
+- F8: solicita somente o reinício da câmera, sem comando de abertura;
+- F9: abre o cadastro visual, com consentimento e progresso das amostras;
+- F10: abre o painel com pessoas, permissões, configurações, histórico e diagnósticos.
+
+O vídeo do cadastro usa a mesma captura. Fechar o painel encerra a sessão
+administrativa. A apresentação X11 no Orange Pi evita a cópia lenta de imagens
+grandes pelo Tk; `LOCK_GUI_RENDERER=tk` permite voltar ao apresentador compatível.
+Os modelos, limiares, vivacidade e regra temporal de autorização são preservados.
+
+Com dependências instaladas e senha já cadastrada, configure o início automático:
+
+```bash
+bash configurar-inicio-automatico.sh
+```
+
+O reconhecimento inicia no boot pelo systemd, antes da interface. O instalador
+configura entrada gráfica automática no LightDM/XFCE e abre a aplicação nativa
+sem pedir login do Linux. A tela permanece ligada, e a janela é reaberta se
+encerrar. O acesso normal não exige teclado; cadastro e ajustes exigem a senha
+administrativa da fechadura. Cadastre os rostos uma vez e os dados persistem
+entre reinícios. A senha do Linux é independente da senha administrativa.
+
+Para abrir manualmente a interface dentro da sessão gráfica, com serviço ativo:
+
+```bash
+bash fechadura.sh gui
+```
+
+O terminal continua disponível para manutenção. Abra o menu administrativo com:
+
+```bash
+bash fechadura.sh admin
+```
+
+O painel de texto é uma alternativa opcional: execute
+`bash configurar-inicio-automatico.sh --terminal`. Esse modo exibe o estado no
+console principal sem login no próximo boot. Para voltar à interface gráfica,
+execute `bash configurar-inicio-automatico.sh --grafico`.
+
+Para evitar que a câmera mude de índice após reiniciar, configure
+`LOCK_CAMERA_DEVICE=/dev/v4l/by-id/...-video-index0` no arquivo privado
+`operation.env`. O caminho USB fixo tem precedência sobre o índice numérico
+da câmera. O Arduino deve usar `/dev/serial/by-id/` pelo mesmo motivo.
+
+O menu permite cadastrar rostos com consentimento, listar/habilitar/bloquear/excluir
+pessoas, configurar câmera e reconhecimento, consultar histórico e trocar senha.
+Durante o cadastro, siga as mensagens de progresso e olhe para a câmera. Ctrl+C
+cancela o cadastro. Sair do menu mantém o reconhecimento em funcionamento.
+
+Para consultar o estado ou acompanhar os registros:
+
+```bash
+bash fechadura.sh status
+bash fechadura.sh --watch status
+journalctl -u fechadura-digital.service -f
+```
+
+Para executar em primeiro plano, pare o serviço e execute `bash iniciar.sh`.
+Com o serviço ativo, `bash iniciar.sh` abre a aplicação na sessão gráfica ou
+o menu administrativo quando executado sem ambiente gráfico. O serviço e o
+menu usam um socket Unix privado `terminal.sock` (0600) no diretório dos dados;
+somente uma instância usa a câmera e o Arduino. O serviço registra estado e
+falhas no journal, sem nomes. A interface recebe vídeo e comandos pelo mesmo
+socket privado. Nenhuma porta HTTP é aberta. O instalador desativa o antigo
+autostart do Chromium. Os arquivos da interface web antiga permanecem
+apenas como código legado, fora do caminho de execução.
+
+## Configuração do Arduino
 
 O GPIO direto foi removido. Modos disponíveis:
 - mock: simulação (padrão);
@@ -54,24 +133,20 @@ Não declare aprovação física sem homologação. O nome da porta é um exempl
 prefira /dev/serial/by-id/ quando disponível. Para persistir as variáveis,
 copie config/operation.env.example para ~/.config/fechadura-digital/operation.env,
 com chmod 600, e edite explicitamente. O ambiente tem precedência. Sem aprovação
-ou confirmação de bancada, o modo físico não inicia. Não há alteração física pelo navegador.
+ou confirmação de bancada, o modo físico não inicia. O menu não altera o modo físico.
 
 ## Serviço systemd
 
 Com o programa encerrado e na pasta do projeto:
 
 ```bash
-APP_DIR="$(pwd)"
-APP_USER="$(id -un)"
-sed -e "s|USUARIO|$APP_USER|g" -e "s|CAMINHO|$APP_DIR|g" deploy/fechadura-digital.service | sudo tee /etc/systemd/system/fechadura-digital.service >/dev/null
-sudo systemctl daemon-reload
-sudo systemctl enable --now fechadura-digital.service
+bash configurar-inicio-automatico.sh
 journalctl -u fechadura-digital.service -n 50 --no-pager
 ```
 
 O serviço respeita a configuração privada e impede segunda instância para o
 mesmo diretório de dados. Se necessário, saia e entre novamente após adição aos
-grupos video/dialout. Chromium em tela cheia: `chromium --kiosk http://127.0.0.1:8765`.
+grupos video/dialout. Administração pelo terminal: `bash fechadura.sh admin`.
 
 ## Desempenho e segurança
 
@@ -81,7 +156,7 @@ vivacidade, no mínimo cinco amostras e janela de frescor preservadas. Em caso
 de falha ou mudança de autorização, o sistema exige nova evidência, sem espera de cena livre.
 
 Experimente LOCK_CV_THREADS=1, 2 ou 4 e LOCK_CAMERA_MJPEG=1. Compare métricas
-no painel, não suponha ganho. A prévia independente usa o quadro bruto mais
+no diagnóstico do terminal, não suponha ganho. A prévia legada usa o quadro bruto mais
 recente, sem caixas de detecção defasadas, e codifica apenas quando há um
 visualizador. LOCK_PREVIEW_FPS configura 5–20 FPS (padrão 15). O heartbeat serial autentica o dispositivo no V2,
 detecta falhas e não repete pulsos. Reconexão automática é opcional após ensaios

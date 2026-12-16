@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 
 # O bloco completo é lido antes de atualizar o próprio script.
 {
@@ -43,15 +44,20 @@ git reset --hard origin/main
 printf '%s\n' "$previous_commit" > .git/fechadura-previous-commit
 
 echo "[2/4] Atualizando pip e dependências sem cache..."
-.venv/bin/python -m pip install --no-cache-dir --upgrade pip
-.venv/bin/python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
+.venv/bin/python -m pip install --no-cache-dir --no-compile --upgrade pip
+.venv/bin/python -m pip install --no-cache-dir --no-compile --only-binary=:all: -r requirements.txt
 .venv/bin/python -m pip check
 
 echo "[3/4] Verificando modelos (reutiliza os arquivos válidos)..."
 .venv/bin/python scripts/download_models.py
 
 echo "[4/4] Executando testes..."
-.venv/bin/python -m compileall -q lockapp scripts tests
+.venv/bin/python - <<'PY'
+from pathlib import Path
+for folder in ('lockapp', 'scripts', 'tests'):
+    for path in Path(folder).rglob('*.py'):
+        compile(path.read_bytes(), str(path), 'exec')
+PY
 .venv/bin/python -m unittest discover -s tests -v
 echo "Atualização concluída: $(git rev-parse --short HEAD)"
 echo "A pasta de dados padrão não foi alterada. O código rastreado foi sincronizado com o GitHub."
