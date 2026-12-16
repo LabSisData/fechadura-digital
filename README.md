@@ -115,12 +115,10 @@ apenas como código legado, fora do caminho de execução.
 
 ## Configuração do Arduino
 
-O GPIO direto foi removido. Modos disponíveis:
-- mock: simulação (padrão);
-- arduino: diagnóstico legado de bancada, TESTE/OK, sem pulso;
-- arduino-physical: firmware V2 autenticado, requer chave e configuração explícita.
-  V1 só é permitido em bancada isolada, com LOCK_BENCH=1,
-  LOCK_SERIAL_PROTOCOL=v1 e LOCK_LEGACY_BENCH=1.
+O serviço local usa apenas o Arduino físico pela USB, com firmware V2
+autenticado e chave provisionada. Remova configurações antigas em modo
+mock ou arduino. V1 físico só é permitido em bancada isolada explícita;
+não use V1 na porta em operação.
 
 Gere a chave privada e o cabeçalho local, grave o novo firmware conforme
 [PROTOCOLO_V2.md](docs/PROTOCOLO_V2.md). Depois configure uma bancada isolada:
@@ -196,9 +194,9 @@ MiniFASNet do Silent-Face-Anti-Spoofing, licença em third_party.
 
 ## Ensaios prolongados e pesquisa de INT8
 
-Em simulação, configure um arquivo novo de métricas (sem dados pessoais):
+Em uma bancada isolada, configure um arquivo novo de métricas (sem dados pessoais):
 ```bash
-LOCK_RELAY_MODE=mock LOCK_METRICS_FILE="$HOME/fechadura-ensaio.jsonl" bash iniciar.sh
+LOCK_BENCH=1 LOCK_METRICS_FILE="$HOME/fechadura-ensaio.jsonl" bash iniciar.sh
 .venv/bin/python scripts/report_soak.py "$HOME/fechadura-ensaio.jsonl"
 ```
 A coleta é a cada 10 segundos; um arquivo existente nunca é sobrescrito.

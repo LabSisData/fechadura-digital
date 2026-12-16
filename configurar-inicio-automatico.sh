@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from lockapp.local_config import load_local_config
 from lockapp.core import Store
+from lockapp.__main__ import physical_settings
+from lockapp.serial_v2 import read_key
 load_local_config()
 out, project, user, home = sys.argv[1:]
 data = Path(os.getenv('LOCK_DATA_DIR', str(Path(home) / '.local/share/fechadura-digital'))).expanduser().resolve()
@@ -31,15 +33,9 @@ store = Store(data)
 if not store.has_password:
     raise SystemExit('Cadastre a senha primeiro: .venv/bin/python -m lockapp setup')
 store.db.close()
-mode = os.getenv('LOCK_RELAY_MODE', 'mock')
-if mode == 'arduino-physical':
-    protocol = os.getenv('LOCK_SERIAL_PROTOCOL', 'v2')
-    if protocol == 'v1' and not (
-        os.getenv('LOCK_BENCH') == '1' and os.getenv('LOCK_LEGACY_BENCH') == '1'
-    ):
-        raise SystemExit('Configuração incompatível: Arduino V1 exige bancada isolada, '
-                         'LOCK_BENCH=1 e LOCK_LEGACY_BENCH=1. '
-                         'Para porta em operação, provisione o protocolo V2.')
+port, protocol = physical_settings()
+if protocol == 'v2':
+    read_key(os.getenv('LOCK_SERIAL_KEY_FILE', str(data / 'serial_v2.key')))
 text = Path('deploy/fechadura-digital.service').read_text()
 text = text.replace('%h/.local/share/fechadura-digital', str(data))
 text = text.replace('USUARIO', user).replace('CAMINHO', project)

@@ -21,6 +21,7 @@ from .diagnostics import FrameMetrics
 from .anti_spoof import AntiSpoofEngine
 from .decision import State
 from .evidence import Evidence
+from .inference import FaceInference
 from .serial_bench import SERIAL_TEST_LOCK, submit_simulated_probe
 from .arduino_relay import ArduinoRelayError
 from .capture import CameraCapture
@@ -531,6 +532,7 @@ class Vision:
         previous_frame = None
         last_unique = time.monotonic()
         previous_access = None
+        inference = FaceInference(parallel=os.getenv("LOCK_PARALLEL_INFERENCE") == "1")
         try:
             detector = cv2.FaceDetectorYN.create(
                 str(self.model_dir / MODEL_FILES[0]), "", (320, 240), 0.9, 0.3, 5)
@@ -678,13 +680,15 @@ class Vision:
                                             self._enroll_hint(prediction.get("reason") or
                                                               "Centralize o rosto e ajuste a iluminação.")
                         else:
-                            identity_started = time.monotonic()
-                            aligned = recognizer.alignCrop(view, face)
-                            vector = normalized(recognizer.feature(aligned))
-                            identity_ms = (time.monotonic() - identity_started) * 1000
-                            decision_started = time.monotonic()
-                            self._recognize(vector, now, settings["access"], frame, evidence_face)
-                            decision_ms = (time.monotonic() - decision_started) * 1000
+                            with inference.prepare(self.antispoof, frame, evidence_face) as liveness:
+                                identity_started = time.monotonic()
+                                aligned = recognizer.alignCrop(view, face)
+                                vector = normalized(recognizer.feature(aligned))
+                                identity_ms = (time.monotonic() - identity_started) * 1000
+                                decision_started = time.monotonic()
+                                self._recognize(vector, now, settings["access"], frame,
+                                                evidence_face, liveness=liveness)
+                                decision_ms = (time.monotonic() - decision_started) * 1000
                 analysis_finished = time.monotonic()
                 self.visual.offer(frame, faces, captured, self.snapshot())
                 self.metrics.record(analysis_finished, (analysis_finished - analysis_started) * 1000,
@@ -708,7 +712,10 @@ class Vision:
             try:
                 self._close_capture(cap)
             finally:
-                self.relay.close()
+                try:
+                    self.relay.close()
+                finally:
+                    inference.close()
 
     def _do_enroll(self, vector, now, threshold):
         with self.mu:
@@ -743,7 +750,7 @@ class Vision:
                 except (ValueError, sqlite3.IntegrityError) as exc:
                     self._finish_enroll("error", "Falha no cadastro: " + str(exc))
 
-    def _recognize(self, vector, now, access, frame=None, face=None):
+    def _recognize(self, vector, now, access, frame=None, face=None, *, liveness=None):
         with self.mu:
             # Contiguous matrix avoids one Python/NumPy dispatch per profile.
             # Keep stable ambiguity rejection, including equal scores.
@@ -770,7 +777,7 @@ class Vision:
                      and self.enroll is None and not self.stop.is_set()
                      and not self.restart.is_set())
             state = self.evidence.evaluate(ident, frame, face, now, access,
-                                           self.antispoof, ready)
+                                           self.antispoof if liveness is None else liveness, ready)
             self.status = state.value
             if state == State.GRANT:
                 # Serializa a decisão final com alterações de autorização do SQLite.

@@ -18,6 +18,7 @@ std::string challenge() {
     return context;
 }
 int main() {
+    static_assert(RELAY == 8, "LSD: o sinal IN do rele deve sair do D8");
     setup();
     assert(usable && boot==1 && pins[RELAY]==HIGH);
     assert(send("PULSE 500")=="ERR\n");

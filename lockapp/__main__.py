@@ -8,7 +8,7 @@ import sys
 import time
 from .local_config import load_local_config, instance_lock
 
-from .core import Relay, Store, Vision, diagnostic_port_valid
+from .core import Store, Vision, diagnostic_port_valid
 from .arduino_relay import ArduinoRelay
 from .serial_v2 import SecureArduinoRelay, read_key
 from .terminal import admin, panel, request, serve_terminal, show, watch
@@ -48,6 +48,25 @@ def main():
         run(args, parser)
 
 
+def physical_settings():
+    """O serviço real não tem fallback para modo simulado."""
+    mode = os.getenv("LOCK_RELAY_MODE", "arduino-physical")
+    if mode != "arduino-physical":
+        raise ValueError("Modo simulado desativado. Remova o modo antigo ou "
+                         "defina LOCK_RELAY_MODE=arduino-physical em operation.env.")
+    port = os.getenv("LOCK_SERIAL_PORT", "")
+    if not diagnostic_port_valid(port):
+        raise ValueError("Configure LOCK_SERIAL_PORT com a porta USB real do Arduino.")
+    bench = os.getenv("LOCK_BENCH") == "1"
+    if not (bench or os.getenv("LOCK_PHYSICAL_VALIDATED") == "yes"):
+        raise ValueError("Arduino exige bancada isolada ou aprovação técnica para a porta.")
+    protocol = os.getenv("LOCK_SERIAL_PROTOCOL", "v2")
+    if protocol != "v2" and not (
+        protocol == "v1" and bench and os.getenv("LOCK_LEGACY_BENCH") == "1"
+    ):
+        raise ValueError("Use V2 autenticado; V1 apenas em bancada isolada explícita.")
+    return port, protocol
+
 def run(args, parser):
     store = Store(args.data_dir)
 
@@ -63,36 +82,23 @@ def run(args, parser):
         print("Senha configurada no banco local. Não há senha padrão.")
         return
 
-    mode = os.getenv("LOCK_RELAY_MODE", "mock")
-    if args.command == "run":
-        mode = store.resolve_operation_mode(mode, os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", ""))
-    if args.command == "relay-test" and (mode != "arduino-physical" or os.getenv("LOCK_BENCH") != "1"):
+    if args.command == "relay-test" and os.getenv("LOCK_BENCH") != "1":
         parser.error("Teste de relé somente em bancada isolada (LOCK_BENCH=1)")
     if args.command == "run" and not store.has_password:
         parser.error("Cadastre primeiro uma senha: python -m lockapp setup")
 
-    if mode == "arduino" and not os.getenv("LOCK_SERIAL_DIAGNOSTIC_PORT", "").startswith(
-            ("/dev/ttyUSB", "/dev/ttyACM", "/dev/serial/by-id/")):
-        parser.error("Modo Arduino simulado exige porta de diagnóstico explícita.")
-
-    if mode == "arduino-physical":
-        port = os.getenv("LOCK_SERIAL_PORT", "")
-        bench = os.getenv("LOCK_BENCH") == "1"
-        if not (bench or os.getenv("LOCK_PHYSICAL_VALIDATED") == "yes") or not diagnostic_port_valid(port):
-            parser.error("Arduino exige bancada isolada ou aprovação técnica e LOCK_SERIAL_PORT explícita.")
-        options = {"auto_reconnect": os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1"}
-        protocol = os.getenv("LOCK_SERIAL_PROTOCOL", "v2")
-        if protocol == "v2":
-            key_path = os.getenv("LOCK_SERIAL_KEY_FILE", str(store.folder / "serial_v2.key"))
-            relay = SecureArduinoRelay(port, read_key(key_path), **options)
-        elif protocol == "v1" and bench and os.getenv("LOCK_LEGACY_BENCH") == "1":
-            logging.warning("V1 sem autenticação: apenas bancada isolada")
-            relay = ArduinoRelay(port, **options)
-        else:
-            parser.error("Use V2 autenticado; V1 apenas em bancada isolada explícita.")
-        relay.start_monitor()
+    try:
+        port, protocol = physical_settings()
+    except ValueError as exc:
+        parser.error(str(exc))
+    options = {"auto_reconnect": os.getenv("LOCK_SERIAL_AUTORECONNECT") == "1"}
+    if protocol == "v2":
+        key_path = os.getenv("LOCK_SERIAL_KEY_FILE", str(store.folder / "serial_v2.key"))
+        relay = SecureArduinoRelay(port, read_key(key_path), **options)
     else:
-        relay = Relay(mode)
+        logging.warning("V1 sem autenticação: apenas bancada isolada")
+        relay = ArduinoRelay(port, **options)
+    relay.start_monitor()
     if args.command == "relay-test":
         try:
             print("Pulso de 0,5 segundo no relé configurado.")
